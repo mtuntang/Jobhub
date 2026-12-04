@@ -1,6 +1,8 @@
 import datetime
 import json
 import logging
+import os
+from contextlib import closing
 from typing import Dict, List, Any
 
 import psycopg2
@@ -113,16 +115,18 @@ def lambda_handler(event, context):
     :param context: Runtime information provided by AWS Lambda.
     :return: A dictionary with statusCode, body (JSON string), and number of records.
     """
-    with get_db_connection(**DB_CONFIG) as conn:
+    # API Gateway proxy integration puts filters in queryStringParameters; direct invokes pass them flat.
+    params = (event or {}).get('queryStringParameters') or event or {}
+    with closing(get_db_connection(**DB_CONFIG)) as conn:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cursor:
-            query, values = build_query(event)
+            query, values = build_query(params)
             results = execute_query(cursor, query, values)
-            json_results = json.dumps(results, default=str)
 
+    # Only statusCode/headers/body: proxy integrations reject extra keys.
     return {
         'statusCode': 200,
-        'body': json_results,
-        'records_fetched': len(results)
+        'headers': {'Access-Control-Allow-Origin': os.getenv('CORS_ORIGIN', '*')},
+        'body': json.dumps(results, default=str),
     }
 
 # Local development 
@@ -145,8 +149,8 @@ if __name__ == "__main__":
 
     # Extracting the statusCode, body, and records_fetched from the result
     status_code = result['statusCode']
-    records_fetched = result['records_fetched']
     body = json.loads(result['body'])
+    records_fetched = len(body)
 
     # Print statusCode, one example from body (if available), and records_fetched
     print(f"Status Code: {status_code}")

@@ -1,3 +1,4 @@
+import os
 import urllib.parse
 
 import boto3
@@ -14,7 +15,7 @@ def lambda_handler(event, context):
     # Construct the S3 path
     s3_path = f"s3://{bucket}/{key}"
 
-    glue_job_name = 'jobhub-glue-s3-to-rds'
+    glue_job_name = os.getenv('GLUE_JOB_NAME', 'jobhub-glue-s3-to-rds')
 
     # Start the Glue job with the S3 path as an argument
     response = glue_client.start_job_run(
