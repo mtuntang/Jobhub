@@ -53,7 +53,7 @@ class ApplyTest(unittest.TestCase):
     def test_asks_only_the_ambiguous_ones_and_applies_labels(self):
         asked = []
 
-        def fake(state, key):
+        def fake(state, key, *rest):
             asked.append(state)
             return 0.93 if "Master" in state else 0.05
 
@@ -65,16 +65,16 @@ class ApplyTest(unittest.TestCase):
     def test_reuses_previous_answers(self):
         asked = []
         out = add_eligibility(self.df(), {"a": ("open", 0.9)}, api_key="k",
-                              ask=lambda s, k: asked.append(s) or 0.5)
+                              ask=lambda s, k, *rest: asked.append(s) or 0.5)
         self.assertEqual(out.at[0, "elig"], "open")
         self.assertEqual(len(asked), 1)  # only "b" was new
 
     def test_off_without_a_key(self):
-        out = add_eligibility(self.df(), {}, api_key="", ask=lambda s, k: 0.9)
+        out = add_eligibility(self.df(), {}, api_key="", ask=lambda s, k, *rest: 0.9)
         self.assertTrue(out["elig"].isna().all())
 
     def test_a_failed_call_leaves_the_row_unclassified(self):
-        def boom(state, key):
+        def boom(state, key, *rest):
             raise OSError("429")
 
         out = add_eligibility(self.df(), {}, api_key="k", ask=boom)
