@@ -143,19 +143,59 @@ def requirements(text: str) -> list[str] | None:
     return found or None
 
 
-def kind(title: str, description: str, job_type: str) -> str | None:
-    """Co-op vs internship from the title. Only "Student" titles fall back to the description, because
-    full-time postings often mention interns in passing ("Data Engineer I" is not an internship)."""
+STUDENT_TITLE = re.compile(r"\bstudent\b|\bwork term\b|\bsummer (job|position)\b", re.I)
+SENIOR_TITLE = re.compile(
+    r"\b(senior|sr\.?|lead|principal|staff|manager|director|head of|architect|vp|chief|supervisor)\b|"
+    r"\bnew grad(uate)?s?\b|(?<!under)\bgraduate\b|\btrainee\b|\bEIT\b|\bentry[- ]level\b|\bjunior\b|\bjr\.?\b", re.I)
+LEVEL_TITLE = re.compile(r"(?<![\w.])(I{1,3}|IV|[1-4])(?=\s*($|[,()\-–|/]))")  # "Data Engineer I", "Analyst II -"
+# Signals inside the description. Student: terms, enrolment, returning to school. Full-time: years of experience,
+# permanent roles. "permanent resident" and "co-op students welcome" style mentions are excluded.
+STUDENT_DESC = re.compile(
+    r"\bco-?op (student|term|position|placement|program|programme|work term)s?\b|\bwork terms?\b|"
+    r"\binternship (program|programme|term|position)s?\b|\b(4|8|12|16)[- ]month (co-?op|term|internship|placement)\b|"
+    r"\bcurrently (enrolled|pursuing|registered)\b|\breturn\w* to (full[- ]time )?(school|studies)\b|"
+    r"\bstudents? (currently )?(enrolled|pursuing)\b", re.I)
+EXPERIENCE = re.compile(
+    r"\b(\d{1,2})\s*\+?\s*(?:(?:-|–|to)\s*\d{1,2}\s*)?(?:years?|yrs?)\s+(?:of\s+)?(?:\w+\s+){0,3}experience", re.I)
+PERMANENT = re.compile(r"\bpermanent\b(?!\s+residen)|\bfull[- ]time,? (permanent|regular)\b", re.I)
+
+
+def kind(title: str, description: str, job_type: str, pay_lo=None, interval=None) -> str | None:
+    """Co-op / Internship / Full-time / Part-time / Contract.
+
+    The title decides when it says so (co-op, intern, student, or senior/level/new-grad). Otherwise
+    student signals in the description are weighed against full-time ones; jobspy's job_type is the
+    last resort, and only for non-student types since Indeed tags 40 h/week co-ops as "fulltime".
+    """
     if CO_OP.search(title):
         return "Co-op"
     if INTERN.search(title):
         return "Internship"
-    if re.search(r"\bstudent\b", title, re.I):
-        co, intern = len(CO_OP.findall(description)), len(INTERN.findall(description))
-        if co or intern:
-            return "Co-op" if co >= intern else "Internship"
-        return "Internship" if "internship" in job_type else None
-    return None
+    co, intern = len(CO_OP.findall(description)), len(INTERN.findall(description))
+    if STUDENT_TITLE.search(title):
+        return "Internship" if intern > co or (intern == co and "internship" in job_type) else "Co-op"
+    if SENIOR_TITLE.search(title) or LEVEL_TITLE.search(title):
+        return "Full-time"
+
+    student = len(STUDENT_DESC.findall(description))
+    full_time = sum(1 for m in EXPERIENCE.finditer(description) if int(m[1]) >= 2)
+    full_time += bool(PERMANENT.search(description))
+    full_time += interval == "yearly" and not pd.isna(pay_lo) and pay_lo >= 70000
+    if student > full_time:
+        return "Internship" if intern > co else "Co-op"
+
+    types = {t.strip() for t in job_type.split(",") if t.strip()}
+    if full_time:
+        return "Full-time"
+    if "internship" in types:  # Indeed tags student roles "fulltime, internship"
+        return "Internship" if intern >= co else "Co-op"
+    if "fulltime" in types:
+        return "Full-time"
+    if "parttime" in types:
+        return "Part-time"
+    if types & {"contract", "temporary"}:
+        return "Contract"
+    return "Full-time" if interval == "yearly" else None  # an annual salary with no student signals
 
 
 def mode(text: str, is_remote: bool) -> str | None:
@@ -212,7 +252,7 @@ def enrich(df: pd.DataFrame, scraped: str) -> pd.DataFrame:
     remote = col("is_remote").fillna(False).astype(bool)
     text = title + "\n" + location + "\n" + desc
     return df.assign(
-        kind=[kind(t, d, j) for t, d, j in zip(title, desc, job_type)],
+        kind=[kind(t, d, j, lo, iv) for t, d, j, lo, iv in zip(title, desc, job_type, col("min_amount"), col("interval"))],
         mode=[mode(x, r) for x, r in zip(text, remote)],
         pay=[pay(*row) for row in zip(col("min_amount"), col("max_amount"), col("interval"), col("currency"),
                                       col("salary_source"))],

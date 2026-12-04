@@ -9,12 +9,28 @@ from src.processors.details import enrich, kind, mode, months, pay, requirements
 
 
 class DetailsTest(unittest.TestCase):
+    def test_kind_full_time_vs_student_on_real_titles(self):
+        ft = "Full-time"
+        self.assertEqual(kind("Data Engineer I", "our co-op alumni", "fulltime, internship"), ft)
+        self.assertEqual(kind("IT Customer Support II", "", ""), ft)
+        self.assertEqual(kind("Embedded Software Engineer - New Grad", "", ""), ft)
+        self.assertEqual(kind("Graduate Environmental Scientist/Engineer", "", ""), ft)
+        self.assertEqual(kind("Software Engineer, Test Infrastructure", "3+ years of experience in Python", ""), ft)
+        self.assertEqual(kind("Tier 1 IT Support", "This is a permanent, full-time role", ""), ft)
+        self.assertEqual(kind("Software Deployment Engineer", "", "", 60000.0, "yearly"), ft)
+        self.assertEqual(kind("Website Developer", "", "fulltime, internship", 23.3, "hourly"), "Internship")
+        self.assertEqual(kind("Data Annotation QA", "an 8-month co-op term for students", "fulltime"), "Co-op")
+        self.assertEqual(kind("IT Support Technician", "", "contract", 55000.0, "monthly"), "Contract")
+        self.assertEqual(kind("Help Desk", "", "parttime"), "Part-time")
+        self.assertEqual(kind("Analyst", "Permanent residents may apply", ""), None)  # not a permanent role
+        self.assertIsNone(kind("Geomatics Technologist", "", ""))
+
     def test_kind(self):
         self.assertEqual(kind("Software Engineer Co-op", "", ""), "Co-op")
         self.assertEqual(kind("Stagiaire en développement cloud", "", ""), "Internship")
         self.assertEqual(kind("Software Development Student", "a 4 month co-op term", ""), "Co-op")
         self.assertEqual(kind("Student Analyst", "", "fulltime, internship"), "Internship")
-        self.assertIsNone(kind("Data Engineer I", "our co-op and intern alumni", "fulltime, internship"))
+        self.assertEqual(kind("Data Engineer I", "our co-op and intern alumni", "fulltime, internship"), "Full-time")
 
     def test_mode(self):
         self.assertEqual(mode("Hybrid: 3 days on-site", False), "Hybrid")
