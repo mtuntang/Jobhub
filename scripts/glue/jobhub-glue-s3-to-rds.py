@@ -75,7 +75,7 @@ def process_data(df):
     df_canada['city'] = df_canada['location'].apply(lambda x: x.split(',')[0].strip())
 
     # Add current date to the DataFrame
-    df['date_fetched'] = datetime.now().date()
+    df_canada['date_fetched'] = datetime.now().date()
     
     return df_canada
 
@@ -89,6 +89,7 @@ def load_to_postgres(df, db_config):
                 insert_columns = ', '.join([f'"{col}"' for col in df.columns])  # Ensure columns are properly quoted
                 placeholders = ', '.join(['%s'] * len(df.columns))
                 insert_sql = f'INSERT INTO jobs ({insert_columns}) VALUES ({placeholders}) ON CONFLICT DO NOTHING'
+                df = df.astype(object).where(df.notna(), None)  # NaN/NaT -> NULL
                 for row in df.itertuples(index=False, name=None):
                     cursor.execute(insert_sql, row)
     except Exception as e:
