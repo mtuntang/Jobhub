@@ -105,8 +105,10 @@ def lever(company: str, slug: str) -> list[dict]:
             continue
         sal = j.get("salaryRange") or {}
         pay = (sal.get("min"), sal.get("max"), INTERVAL.get(sal.get("interval")), sal.get("currency")) if sal else None
-        body = "\n".join(filter(None, [j.get("descriptionPlain"), *(text(x.get("content")) for x in j.get("lists") or []),
-                                       j.get("additionalPlain")]))
+        # Some postings leave descriptionPlain empty and only fill the HTML (PointClickCare): fall back to it.
+        intro = (j.get("descriptionPlain") or "").strip() or text(j.get("description"))
+        body = "\n".join(filter(None, [intro, *(text(x.get("content")) for x in j.get("lists") or []),
+                                       (j.get("additionalPlain") or "").strip() or text(j.get("additional"))]))
         rows.append(_row(company, j["text"], loc, _day(j.get("createdAt")), j["hostedUrl"], body,
                          cat.get("commitment"), j.get("workplaceType"), pay))
     return rows

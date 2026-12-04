@@ -1,4 +1,5 @@
 import gzip
+import hashlib
 import json
 import os
 import sys
@@ -14,6 +15,7 @@ from src.processors.aggregator import merge
 from src.processors.details import enrich
 from src.processors.eligibility import label_rows, previous_answers
 from src.sources.ats import scrape_companies
+from src.sources.refetch import refetch
 
 load_dotenv()
 
@@ -58,6 +60,8 @@ COMPANIES_FILE = os.getenv("COMPANIES_FILE", os.path.join(HERE, "companies.json"
 DESCRIPTIONS_KEY = os.getenv("DESCRIPTIONS_KEY", "private/descriptions.json.gz")
 DESCRIPTIONS_BUCKET = os.getenv("DESCRIPTIONS_BUCKET") or S3_BUCKET_NAME
 LOCAL_DESCRIPTIONS = os.path.join(HERE, "data", "descriptions.json.gz")
+# Listed postings with no stored text get it fetched by job id (Indeed, Glassdoor, Lever). 0 to skip.
+REFETCH_MISSING = os.getenv("REFETCH_MISSING", "1") not in ("0", "false", "no", "")
 
 
 def scrape_term(term: str) -> list[pd.DataFrame]:
@@ -91,8 +95,9 @@ def load(s3) -> tuple[list[dict], str | None]:
     if s3 is None:
         if not os.path.exists(LOCAL_PATH):
             return [], None
-        with open(LOCAL_PATH, encoding="utf-8") as f:
-            return json.load(f), None
+        with open(LOCAL_PATH, "rb") as f:
+            raw = f.read()
+        return json.loads(raw), hashlib.sha256(raw).hexdigest()  # a local "ETag", checked again in save()
     try:
         obj = s3.get_object(Bucket=S3_BUCKET_NAME, Key=JOBS_KEY)
     except ClientError as e:
@@ -106,6 +111,12 @@ def save(s3, rows: list[dict], etag: str | None) -> None:
     body = json.dumps(rows, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     if s3 is None:
         os.makedirs(os.path.dirname(LOCAL_PATH), exist_ok=True)
+        if os.path.exists(LOCAL_PATH):
+            with open(LOCAL_PATH, "rb") as f:
+                if hashlib.sha256(f.read()).hexdigest() != etag:
+                    # Another run wrote the file after we read it: refuse, like the S3 If-Match, instead of
+                    # silently dropping its rows.
+                    raise RuntimeError(f"{LOCAL_PATH} changed during this run; not overwriting it")
         with open(LOCAL_PATH, "wb") as f:
             f.write(body)
         return
@@ -172,11 +183,16 @@ def main() -> int:
     texts = load_texts(s3)
     today = date.today()
     data = enrich(pd.concat(frames, ignore_index=True).drop_duplicates("job_url"), today.isoformat())
-    texts.update({u: d for u, d in zip(data["job_url"], data["description"]) if isinstance(d, str) and d})
+    texts.update({u: d for u, d in zip(data["job_url"], data["description"]) if isinstance(d, str) and d.strip()})
     rows = merge(data, old, today, MAX_AGE_DAYS)
     if not rows:
         print("Nothing left after filtering; keeping the published file.")
         return 1
+    missing = [r["job_url"] for r in rows if not (texts.get(r["job_url"]) or "").strip()]  # blank counts as missing
+    if missing and REFETCH_MISSING:
+        found = refetch(missing, PROXIES)
+        texts.update(found)
+        print(f"Refetched {len(found)} of {len(missing)} missing descriptions by job id")
     # Second layer, after merge so nothing pruned or deduped is paid for: ask Jev about student postings the
     # rules couldn't decide, this run's and older ones alike, using the stored text (no-op without a key).
     rows = label_rows(rows, previous_answers(old), texts)
