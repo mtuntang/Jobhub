@@ -42,7 +42,9 @@ SEARCH_TERMS = expand_terms(env_list("SEARCH_TERMS", "Software Engineer Co-op"))
 # LinkedIn needs PROXIES (429 without them); ZipRecruiter is US-only.
 SITE_NAMES = env_list("SITE_NAMES", "indeed,glassdoor")
 LOCATION = os.getenv("LOCATION", "Canada")
-RESULTS_WANTED = int(os.getenv("RESULTS_WANTED", "15"))
+# Per term, per site, per run. The boards rank by relevance, so a low cap drops the same lower-ranked postings
+# every run (more frequent runs don't recover them); 200 covers every student term in a week's window.
+RESULTS_WANTED = int(os.getenv("RESULTS_WANTED", "200"))
 COUNTRY_INDEED = os.getenv("COUNTRY_INDEED", "Canada")
 MAX_AGE_DAYS = int(os.getenv("MAX_AGE_DAYS", "7"))  # jobs posted earlier are pruned from jobs.json
 HOURS_OLD = int(os.getenv("HOURS_OLD", str(MAX_AGE_DAYS * 24)))  # no point fetching what gets pruned
