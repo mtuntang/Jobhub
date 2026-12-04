@@ -24,9 +24,10 @@ class ExcerptTest(unittest.TestCase):
 
 class LabelTest(unittest.TestCase):
     def test_thresholds(self):
-        self.assertEqual(label(0.95), "open")
-        self.assertEqual(label(0.02), "no")
-        self.assertEqual(label(0.6), "unclear")
+        self.assertEqual(label({"open_to_masters": 0.93}), "open")
+        self.assertEqual(label({"open_to_masters": 0.05, "undergrad_only": 0.94}), "no")
+        self.assertEqual(label({"open_to_masters": 0.45, "undergrad_only": 0.5}), "unclear")
+        self.assertEqual(label({"no_statement": 1.0}), "unclear")  # says nothing: no claim either way
 
 
 class NeedsAskingTest(unittest.TestCase):
@@ -55,7 +56,7 @@ class ApplyTest(unittest.TestCase):
 
         def fake(state, key, *rest):
             asked.append(state)
-            return 0.93 if "Master" in state else 0.05
+            return {"open_to_masters": 0.93} if "Master" in state else {"undergrad_only": 0.95}
 
         out = add_eligibility(self.df(), {}, api_key="k", ask=fake)
         self.assertEqual(len(asked), 2)  # a and b only
@@ -65,12 +66,12 @@ class ApplyTest(unittest.TestCase):
     def test_reuses_previous_answers(self):
         asked = []
         out = add_eligibility(self.df(), {"a": ("open", 0.9)}, api_key="k",
-                              ask=lambda s, k, *rest: asked.append(s) or 0.5)
+                              ask=lambda s, k, *rest: asked.append(s) or {"open_to_masters": 0.8})
         self.assertEqual(out.at[0, "elig"], "open")
         self.assertEqual(len(asked), 1)  # only "b" was new
 
     def test_off_without_a_key(self):
-        out = add_eligibility(self.df(), {}, api_key="", ask=lambda s, k, *rest: 0.9)
+        out = add_eligibility(self.df(), {}, api_key="", ask=lambda s, k, *rest: {"open_to_masters": 0.9})
         self.assertTrue(out["elig"].isna().all())
 
     def test_a_failed_call_leaves_the_row_unclassified(self):

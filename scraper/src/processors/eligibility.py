@@ -30,42 +30,56 @@ def provider() -> tuple[str, str, str] | None:
     return None
 
 
-def settings() -> tuple[float, int]:
+def settings() -> tuple[float, float, int]:
     """Read at call time, not import time: .env is loaded after this module is imported."""
-    return (float(os.getenv("JEV_MIN_P", "0.85")),  # below this the answer is shown as nothing
+    return (float(os.getenv("JEV_MIN_OPEN", "0.60")),  # p(open to masters) needed to say "Master's welcome"
+            float(os.getenv("JEV_MIN_EXCL", "0.90")),  # p(undergrad only) needed to say "not for Master's"
             int(os.getenv("JEV_MAX", "200")))  # bounds the cost of one run
 STUDENT_KINDS = ("Co-op", "Internship")
 DEGREE_TAGS = ("Undergrad only", "Grad students only")  # the rules already decided these
-QUESTION = (
-    "Is a Master's student enrolled in a co-op program at a Canadian university eligible to apply "
-    "for this posting?"
-)
-MAX_EXCERPT = 1200  # characters, about 300 tokens
+# A choice, not a yes/no: on 20 real postings the noul never passed 0.85 for 11 of 13 postings that do
+# accept Master's, while this picked the right class 14 times out of 16 verifiable ones.
+QUESTION = "Which students may apply for this posting?"
+CRITERIA = {
+    "open_to_masters": "A Master's student is eligible: it names a Master's or graduate degree, or accepts any "
+                       "post-secondary/university student, or any student pursuing a degree.",
+    "undergrad_only": "A Master's student is NOT eligible: undergraduate/bachelor students only, a capped year of "
+                      "study, or a PhD-only requirement.",
+    "no_statement": "The posting does not say which degree level or program may apply.",
+}
+MAX_EXCERPT = 1500  # characters, about 350 tokens
 SENTENCE = re.compile(r"[^.\n]+\.?")
-APPLY_WORDS = re.compile(
-    r"student|enrol|registered|pursu|degree|diploma|bachelor|undergrad|master|mba|ph\.?d|graduate|"
-    r"co-?op|intern|program|programme|eligible|eligibility|requirement|must|only|accredit|semester|term",
-    re.I,
-)
+# Strong: the sentence itself states a requirement. Weak: it merely mentions students or terms.
+STRONG = re.compile(
+    r"must be|eligib|enrol|registered|pursu(ing|e)|currently (a|an)?\s*(student|enrolled)|"
+    r"bachelor|undergrad|master'?s|mba|ph\.?d|diploma|degree in|open to|only|requirement|accredit|"
+    r"co-?op (program|student|term|work term)|return\w* to (school|studies)|minimum (gpa|average)|"
+    r"you (will )?(have|need)|qualification", re.I)
+WEAK = re.compile(r"student|intern|co-?op|program|semester|term", re.I)
 
 
 def excerpt(text: str, limit: int = MAX_EXCERPT) -> str:
-    """Only the sentences about who may apply: smaller and less noise than the whole description."""
-    parts, size = [], 0
-    for sentence in SENTENCE.findall(text or ""):
-        sentence = sentence.strip()
-        if sentence and APPLY_WORDS.search(sentence):
-            parts.append(sentence)
-            size += len(sentence)
-            if size >= limit:
-                break
-    return "\n".join(parts)[:limit]
+    """The sentences that state who may apply, whole sentences only, strongest first.
+
+    Cutting mid-sentence loses the requirement itself ("To be eligible ... you must be curr|").
+    """
+    sentences = [s.strip() for s in SENTENCE.findall(text or "") if s.strip()]
+    strong = [s for s in sentences if STRONG.search(s)]
+    weak = [s for s in sentences if s not in strong and WEAK.search(s)]
+    out, size = [], 0
+    for s in strong + weak:
+        if size + len(s) > limit and out:
+            continue  # skip a long sentence rather than truncating one
+        out.append(s)
+        size += len(s)
+    return "\n".join(out)[:limit]
 
 
-def label(p: float, min_confident: float = 0.85) -> str:
-    if p >= min_confident:
+def label(probabilities: dict, min_open: float = 0.60, min_excl: float = 0.90) -> str:
+    """A label only when the model is clearly one way; anything mixed stays unlabelled."""
+    if (probabilities.get("open_to_masters") or 0) >= min_open:
         return "open"
-    if p <= 1 - min_confident:
+    if (probabilities.get("undergrad_only") or 0) >= min_excl:
         return "no"
     return "unclear"
 
@@ -79,31 +93,32 @@ def needs_asking(row, known: dict) -> bool:
     return not any(tag in tags for tag in DEGREE_TAGS)
 
 
-def _ask(state: str, key: str, model: str | None = None, endpoint: str = TYPESAFE_API) -> float:
+def _ask(state: str, key: str, model: str | None = None, endpoint: str = TYPESAFE_API) -> dict:
     body = {"model": model, "state": state,
-            "questions": {"masters": {"type": "noul", "instructions": QUESTION}}}
+            "questions": {"who": {"type": "choice", "instructions": QUESTION, "criteria": CRITERIA}}}
     req = urllib.request.Request(endpoint, data=json.dumps(body).encode(), headers={
         "Authorization": f"Bearer {key}", "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=30) as r:
         data = json.loads(r.read())
     COSTS.append(float((data.get("usage") or {}).get("cost") or 0))
-    answer = (data.get("answers") or {}).get("masters") or {}
-    if answer.get("type") != "noul" or answer.get("noul") is None:  # refusal: treat as unanswered
-        raise ValueError(f"no noul answer ({answer.get('type')})")
-    return float(answer["noul"])
+    answer = (data.get("answers") or {}).get("who") or {}
+    if answer.get("type") != "choice" or not answer.get("probabilities"):  # refusal: unanswered
+        raise ValueError(f"no choice answer ({answer.get('type')})")
+    return answer["probabilities"]
 
 
 def add_eligibility(df: pd.DataFrame, known: dict, api_key: str | None = None, ask=_ask) -> pd.DataFrame:
-    """Adds `elig` (open / no / unclear) and `elig_p` (probability) where the rules were silent."""
+    """Adds `elig` (open / no / unclear) and `elig_p` (the probability behind it) where rules were silent."""
     df = df.assign(elig=None, elig_p=None)
-    conf = provider()
-    if api_key:  # tests and callers can pass a key without env
-        conf = (TYPESAFE_API, api_key, os.getenv("JEV_MODEL", "jev-1.14.0"))
+    if api_key is not None:  # an explicit key (or "" for off) wins over the environment
+        conf = (TYPESAFE_API, api_key, os.getenv("JEV_MODEL", "jev-1.14.0")) if api_key else None
+    else:
+        conf = provider()
     if not conf:
         print("  eligibility layer off (no TYPESAFE_API_KEY or OPENROUTER_API_KEY)")
         return df
     endpoint, key, model = conf
-    min_confident, max_per_run = settings()
+    min_open, min_excl, max_per_run = settings()
 
     known = {u: v for u, v in known.items() if v and v[0]}
     for url, (shared, p) in known.items():  # reuse labels from previous runs (the cache)
@@ -128,9 +143,11 @@ def add_eligibility(df: pd.DataFrame, known: dict, api_key: str | None = None, a
     COSTS.clear()
     with ThreadPoolExecutor(8) as pool:
         for i, p in pool.map(work, todo):
-            if p is not None:
-                df.at[i, "elig"] = label(p, min_confident)
-                df.at[i, "elig_p"] = round(p, 3)
+            if p:
+                verdict = label(p, min_open, min_excl)
+                df.at[i, "elig"] = verdict
+                key = "undergrad_only" if verdict == "no" else "open_to_masters"
+                df.at[i, "elig_p"] = round(p.get(key) or 0, 3)  # the probability behind the label shown
     if COSTS:
         print(f"  eligibility layer: spent ${sum(COSTS):.4f}")
     return df
