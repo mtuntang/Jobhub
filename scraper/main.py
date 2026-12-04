@@ -132,7 +132,9 @@ def main() -> int:
     s3 = boto3.client("s3") if S3_BUCKET_NAME else None
     old, etag = load(s3)
     today = date.today()
-    data = enrich(pd.concat(frames, ignore_index=True), today.isoformat())
+    # Drop exact duplicates before the eligibility layer: merge() throws them away afterwards, and each
+    # call costs money and time (the same posting from two feeds was asked about twice).
+    data = enrich(pd.concat(frames, ignore_index=True).drop_duplicates("job_url"), today.isoformat())
     # Second layer: ask Jev only about student postings the rules couldn't decide (no-op without a key).
     known = {r.get("job_url"): (r.get("elig"), r.get("elig_p")) for r in old if r.get("elig")}
     data = add_eligibility(data, known)

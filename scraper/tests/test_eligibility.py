@@ -4,6 +4,8 @@ import unittest
 
 import pandas as pd
 
+os.environ.setdefault("JEV_RPM", "60000")  # settings() reads at call time; tests need no pacing
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from src.processors.eligibility import add_eligibility, coop, excerpt, label, needs_asking  # noqa: E402
 
@@ -69,6 +71,20 @@ class ApplyTest(unittest.TestCase):
         self.assertEqual(list(out["elig"]), ["open", "no", None, None, None])
         self.assertEqual(out.at[0, "elig_p"], 0.93)
         self.assertEqual(list(out["coop"]), ["yes", "no", None, None, None])  # asked in the same request
+
+    def test_max_zero_means_no_cap(self):
+        rows = [{"kind": "Co-op", "job_url": f"u{i}", "reqs": None, "description": "Master's students welcome"}
+                for i in range(5)]
+        os.environ["JEV_MAX"] = "0"
+        os.environ["JEV_RPM"] = "60000"  # no real pacing in tests
+        try:
+            seen = []
+            add_eligibility(pd.DataFrame(rows), {},
+                            ask=lambda s, k, *rest: seen.append(s) or {"open_to_masters": 0.9})
+            self.assertEqual(len(seen), 5)  # all five, not the default cap
+        finally:
+            os.environ.pop("JEV_MAX", None)
+            os.environ.pop("JEV_RPM", None)
 
     def test_reuses_previous_answers(self):
         asked = []

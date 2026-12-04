@@ -38,8 +38,8 @@ def settings() -> tuple[float, float, float, int, int]:
     return (float(os.getenv("JEV_MIN_OPEN", "0.60")),  # p(open to masters) needed to say "Master's welcome"
             float(os.getenv("JEV_MIN_EXCL", "0.90")),  # p(undergrad only) needed to say "not for Master's"
             float(os.getenv("JEV_MIN_COOP", "0.75")),  # p(co-op program required) needed to say so
-            int(os.getenv("JEV_MAX", "200")),  # bounds the cost of one run
-            int(os.getenv("JEV_RPM", "15")))  # requests per minute; the key's quota is per minute
+            int(os.getenv("JEV_MAX", "200")),  # bounds the cost of one run; 0 = every ambiguous posting
+            int(os.getenv("JEV_RPM", "0")))  # 0 = as fast as the workers can go
 STUDENT_KINDS = ("Co-op", "Internship")
 DEGREE_TAGS = ("Undergrad only", "Grad students only")  # the rules already decided these
 # A choice, not a yes/no: on 20 real postings the noul never passed 0.85 for 11 of 13 postings that do
@@ -125,9 +125,13 @@ RETRYABLE = (401, 429, 500, 502, 503, 504)  # OpenRouter reports per-minute thro
 
 
 def limiter(rpm: int):
-    """Space requests evenly: the key's per-minute quota answers 401 once it is spent, and a 401 costs
-    more time than waiting (three attempts plus backoff, then an unlabelled row)."""
-    interval = 60.0 / max(rpm, 1)
+    """Space requests evenly, only when asked to (rpm > 0).
+
+    Not needed by default: the endpoint takes a burst of at least 8 concurrent calls. The 401 storm that
+    first motivated pacing was a bug in this file (the results loop overwrote the API key), not a quota.
+    Set JEV_RPM if a 401 ever comes back as something other than an isolated blip.
+    """
+    interval = 60.0 / max(rpm, 1) if rpm > 0 else 0.0
     lock, last = threading.Lock(), [0.0]
 
     def wait() -> None:
@@ -194,8 +198,10 @@ def add_eligibility(df: pd.DataFrame, known: dict, api_key: str | None = None, a
     if not todo:
         print("  eligibility layer: nothing new to ask")
         return df
-    todo = todo[:max_per_run]
-    print(f"  eligibility layer: asking about {len(todo)} postings")
+    if max_per_run > 0:
+        todo = todo[:max_per_run]
+    pace = f"at {rpm}/min" if rpm > 0 else "no pacing"
+    print(f"  eligibility layer: asking about {len(todo)} postings ({pace})")
 
     wait = limiter(rpm)
 
@@ -210,7 +216,7 @@ def add_eligibility(df: pd.DataFrame, known: dict, api_key: str | None = None, a
             return i, None
 
     COSTS.clear()
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(8) as pool:
         for i, p in pool.map(work, todo):
             if p:
                 verdict = label(p, min_open, min_excl)
