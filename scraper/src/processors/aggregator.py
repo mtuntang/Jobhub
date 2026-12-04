@@ -7,6 +7,7 @@ import pandas as pd
 COLUMNS = [
     "title", "company", "location", "date_posted", "job_url",
     "kind", "mode", "pay", "season", "months", "stack", "reqs", "scraped", "source",
+    "elig", "elig_p",  # second-layer eligibility answer (see eligibility.py)
 ]
 MAX_AGE_DAYS = 7  # default; main.py reads MAX_AGE_DAYS from the env
 # Trailing words that vary between boards for one employer ("L3Harris" vs "L3Harris Technologies").

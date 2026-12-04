@@ -11,6 +11,7 @@ from jobspy import scrape_jobs
 
 from src.processors.aggregator import merge
 from src.processors.details import enrich
+from src.processors.eligibility import add_eligibility
 from src.sources.ats import scrape_companies
 
 load_dotenv()
@@ -131,7 +132,11 @@ def main() -> int:
     s3 = boto3.client("s3") if S3_BUCKET_NAME else None
     old, etag = load(s3)
     today = date.today()
-    rows = merge(enrich(pd.concat(frames, ignore_index=True), today.isoformat()), old, today, MAX_AGE_DAYS)
+    data = enrich(pd.concat(frames, ignore_index=True), today.isoformat())
+    # Second layer: ask Jev only about student postings the rules couldn't decide (no-op without a key).
+    known = {r.get("job_url"): (r.get("elig"), r.get("elig_p")) for r in old if r.get("elig")}
+    data = add_eligibility(data, known)
+    rows = merge(data, old, today, MAX_AGE_DAYS)
     if not rows:
         print("Nothing left after filtering; keeping the published file.")
         return 1

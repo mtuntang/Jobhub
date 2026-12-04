@@ -276,6 +276,22 @@ function JobDetails({ job }: { job: Job }) {
           {job.stack.join(' · ')}
         </p>
       ) : null}
+      {job.elig === 'open' || job.elig === 'no' ? (
+        <p className="mt-2 text-xs">
+          <span
+            className={`${chip} ring-1 ring-inset ${
+              job.elig === 'open'
+                ? 'bg-emerald-50 text-emerald-900 ring-emerald-200'
+                : 'bg-stone-100 text-stone-700 ring-stone-300'
+            }`}
+          >
+            {job.elig === 'open' ? 'Master’s welcome' : 'Not for Master’s'}
+          </span>
+          {typeof job.elig_p === 'number' && (
+            <span className="ml-1.5 text-stone-500">({Math.round(job.elig_p * 100)}% sure)</span>
+          )}
+        </p>
+      ) : null}
       {job.reqs?.length ? (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           <span className="text-xs font-semibold text-amber-900">Requirements</span>

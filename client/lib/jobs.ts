@@ -14,6 +14,9 @@ export type Job = {
   stack?: string[] | null;
   reqs?: string[] | null;
   scraped?: string | null;
+  // Second layer (Jev): is a Master's student in a co-op program eligible? Set only where the rules were silent.
+  elig?: 'open' | 'no' | 'unclear' | null;
+  elig_p?: number | null;
 };
 
 export type LoadState = 'loading' | 'ready' | 'error';
