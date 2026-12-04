@@ -167,3 +167,5 @@ scraper/data/
 .DS_Store
 
 *.zip
+# local copy of scraper output for `yarn dev`
+client/public/data/

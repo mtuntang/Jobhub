@@ -6,16 +6,15 @@ import JobListings from './pages/job-listings';
 import Logo from './logo';
 import { parseJobs, type Job, type LoadState } from '@/lib/jobs';
 
-// Baked in at build time; point it at your API Gateway jobs route.
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
+// jobs.json sits next to the site in the same bucket; override only if the data lives elsewhere (build-time).
+const API_URL = process.env.NEXT_PUBLIC_API_URL || '/data/jobs.json';
 
 export default function HomePage() {
   const [view, setView] = useState<'home' | 'jobs'>('home');
   const [jobs, setJobs] = useState<Job[]>([]);
-  const [state, setState] = useState<LoadState>(API_URL ? 'loading' : 'unconfigured');
+  const [state, setState] = useState<LoadState>('loading');
 
   const load = useCallback(async () => {
-    if (!API_URL) return;
     setState('loading');
     try {
       const res = await fetch(API_URL);

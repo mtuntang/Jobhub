@@ -4,7 +4,6 @@ import { daysAgo, EMPTY_FILTERS, filterJobs, parseJobs, provinceOf, type Job } f
 
 const now = new Date(2026, 11, 3, 23, 30); // Dec 3, late evening local
 const job = (o: Partial<Job>): Job => ({
-  id: 1,
   title: 'Software Engineer Co-op',
   company: 'Acme',
   location: 'Toronto, ON, Canada',
@@ -13,11 +12,10 @@ const job = (o: Partial<Job>): Job => ({
   ...o,
 });
 
-test('parseJobs handles proxy and non-proxy API Gateway shapes', () => {
+test('parseJobs accepts the jobs.json array and rejects anything else', () => {
   const rows = [job({})];
   assert.deepEqual(parseJobs(rows), rows);
-  assert.deepEqual(parseJobs({ statusCode: 200, body: JSON.stringify(rows) }), rows);
-  assert.throws(() => parseJobs({ errorMessage: 'SSL connection has been closed' }));
+  assert.throws(() => parseJobs({ message: 'Access Denied' }));
 });
 
 test('provinceOf matches codes, names, accents and bare cities, not substrings', () => {
@@ -37,11 +35,12 @@ test('daysAgo counts local calendar days', () => {
 
 test('filterJobs combines search, province, role and date', () => {
   const jobs = [
-    job({ id: 1 }),
-    job({ id: 2, title: 'Data Analyst Intern', location: 'Vancouver, BC, Canada', date_posted: '2026-11-01' }),
-    job({ id: 3, title: 'IT Support Co-op', company: 'Shopify', location: 'Ottawa, Canada' }),
+    job({ job_url: '1' }),
+    job({ job_url: '2', title: 'Data Analyst Intern', location: 'Vancouver, BC, Canada', date_posted: '2026-11-01' }),
+    job({ job_url: '3', title: 'IT Support Co-op', company: 'Shopify', location: 'Ottawa, Canada' }),
   ];
-  const ids = (f: Partial<typeof EMPTY_FILTERS>) => filterJobs(jobs, { ...EMPTY_FILTERS, ...f }, now).map((j) => j.id);
+  const ids = (f: Partial<typeof EMPTY_FILTERS>) =>
+    filterJobs(jobs, { ...EMPTY_FILTERS, ...f }, now).map((j) => Number(j.job_url));
   assert.deepEqual(ids({}), [1, 2, 3]);
   assert.deepEqual(ids({ q: 'shopify ottawa' }), [3]);
   assert.deepEqual(ids({ province: 'ON' }), [1, 3]);

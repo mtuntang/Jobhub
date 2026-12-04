@@ -105,15 +105,9 @@ export default function JobListings({ jobs, state, onRetry, onBack }: JobListing
         </div>
 
         {state === 'loading' && <Notice>Loading jobs…</Notice>}
-        {state === 'unconfigured' && (
-          <Notice title="No API configured">
-            Set <code className="font-mono">NEXT_PUBLIC_API_URL</code> in{' '}
-            <code className="font-mono">client/.env.local</code> and restart the dev server.
-          </Notice>
-        )}
         {state === 'error' && (
           <Notice title="Couldn’t load jobs">
-            The jobs API didn’t respond with listings.{' '}
+            The job list couldn’t be downloaded.{' '}
             <button onClick={onRetry} className="font-medium text-custom-orange-ink hover:underline">
               Try again
             </button>
@@ -134,7 +128,7 @@ export default function JobListings({ jobs, state, onRetry, onBack }: JobListing
         {state === 'ready' && filtered.length > 0 && (
           <ul className="mt-3 divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
             {filtered.slice(0, visible).map((job) => (
-              <li key={job.id ?? job.job_url} className="flex items-center">
+              <li key={job.job_url} className="flex items-center">
                 <a
                   href={job.job_url}
                   target="_blank"

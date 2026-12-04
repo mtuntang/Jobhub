@@ -1,26 +1,20 @@
-// Row shape returned by lambdas/functions/FetchJobsDataFiltered.py
+// Row shape of jobs.json, written by scraper/src/processors/aggregator.py (COLUMNS).
 export type Job = {
-  id: number;
   title: string;
   company: string | null;
   location: string | null;
-  city?: string | null;
-  job_type?: string | null;
   date_posted: string | null;
   job_url: string;
 };
 
-export type LoadState = 'loading' | 'ready' | 'error' | 'unconfigured';
+export type LoadState = 'loading' | 'ready' | 'error';
 
 export type Filters = { q: string; province: string; role: string; days: string };
 export const EMPTY_FILTERS: Filters = { q: '', province: '', role: '', days: '' };
 
-// Accepts API Gateway non-proxy ({ body: "<json>" }) and proxy (bare array) responses.
 export function parseJobs(data: unknown): Job[] {
-  const body = (data as { body?: unknown } | null)?.body ?? data;
-  const rows = typeof body === 'string' ? JSON.parse(body) : body;
-  if (!Array.isArray(rows)) throw new Error('Unexpected API response shape');
-  return rows as Job[];
+  if (!Array.isArray(data)) throw new Error('jobs.json is not an array');
+  return data as Job[];
 }
 
 export const PROVINCES: Record<string, string> = {
