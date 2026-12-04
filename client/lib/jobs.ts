@@ -14,7 +14,9 @@ export type Job = {
   stack?: string[] | null;
   reqs?: string[] | null;
   scraped?: string | null;
-  // Second layer (Jev): is a Master's student in a co-op program eligible? Set only where the rules were silent.
+  // Second layer (Jev), on every posting that isn't full-time. `level` is the degree level it read;
+  // `elig` says whether a Master's student may apply (open / no / unclear), with elig_p its probability.
+  level?: 'masters' | 'undergrad' | 'phd' | 'unstated' | null;
   elig?: 'open' | 'no' | 'unclear' | null;
   elig_p?: number | null;
   // Separate question: must the applicant be in a school co-op program?
@@ -37,6 +39,17 @@ export type Filters = {
   coop: string; // '1' = only postings that require a school co-op program
 };
 export const EMPTY_FILTERS: Filters = { q: '', type: '', province: '', role: '', days: '', masters: '', coop: '' };
+
+// The one degree verdict a card shows: Jev's level when it was sure, else nothing (the rules' tag, if any,
+// stays under Requires). Rows from before `level` existed fall back to `elig`.
+export function degreeVerdict(job: Job): { text: string; tone: 'open' | 'closed' } | null {
+  const level = job.level ?? (job.elig === 'open' ? 'masters' : job.elig === 'no' ? 'closed' : null);
+  if (level === 'masters') return { text: 'Master’s welcome', tone: 'open' };
+  if (level === 'undergrad') return { text: 'Undergrad only', tone: 'closed' };
+  if (level === 'phd') return { text: 'PhD only', tone: 'closed' };
+  if (level === 'closed') return { text: 'Not for Master’s', tone: 'closed' };
+  return null;
+}
 
 export function parseJobs(data: unknown): Job[] {
   if (!Array.isArray(data)) throw new Error('jobs.json is not an array');

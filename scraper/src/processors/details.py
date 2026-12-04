@@ -114,6 +114,8 @@ ORDINAL = {"first": "1st", "second": "2nd", "third": "3rd", "fourth": "4th"}
 # "Bachelor's degree in Accounting" (a degree holder) and "the first year in this position" don't.
 STUDYING = re.compile(r"pursu|toward|in study|studying|student|enrol|registered|currently", re.I)
 STUDY_YEAR = re.compile(r"student|study|studies|program|degree|university|college|engineering|computer|complet", re.I)
+# "an undergraduate degree or higher" names a floor, not a cap: a Master's student qualifies (Capital One).
+OR_HIGHER = re.compile(r"\bor (higher|above|greater|more advanced|graduate|master'?s?|post-?graduate)\b", re.I)
 
 
 def _near(text: str, m: re.Match, context: re.Pattern, before: int, after: int = 0) -> bool:
@@ -127,9 +129,11 @@ GPA = re.compile(
 def requirements(text: str) -> list[str] | None:
     """Short eligibility notes found in a posting (clearance, citizenship, program, year, GPA...)."""
     found = [label for label, pattern in REQUIREMENTS if pattern.search(text)]
-    under = any(_near(text, m, STUDYING, 50) for m in UNDERGRAD.finditer(text))
+    studying = [m for m in UNDERGRAD.finditer(text) if _near(text, m, STUDYING, 50)]
+    floor = any(_near(text, m, OR_HIGHER, 0, 40) for m in studying)  # "undergraduate or higher": every level
+    under = bool(studying)
     grad = any(_near(text, m, STUDYING, 50) for m in GRAD.finditer(text))
-    if under != grad:  # both mentioned means either is fine
+    if under != grad and not floor:  # both mentioned means either is fine
         found.append("Undergrad only" if under else "Grad students only (Master's/PhD)")
     years = []
     for m in YEAR.finditer(text):

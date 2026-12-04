@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import SiteHeader from './site-header';
 import {
   balanceRows,
+  degreeVerdict,
   OTHER_HALL,
   PER_BOOTH,
   roleOf,
@@ -296,7 +297,9 @@ function Newest({ jobs, codes }: { jobs: Job[]; codes: Record<string, string> })
                 </span>
               </span>
               <span className="col-start-2 flex flex-wrap gap-1.5 text-xs font-semibold sm:col-start-auto">
-                {job.elig === 'open' && <Tag tone="open">Master’s welcome</Tag>}
+                {degreeVerdict(job) && (
+                  <Tag tone={degreeVerdict(job)!.tone === 'open' ? 'open' : 'closed'}>{degreeVerdict(job)!.text}</Tag>
+                )}
                 {job.coop === 'yes' && <Tag tone="coop">Co-op program required</Tag>}
               </span>
             </a>
@@ -313,9 +316,12 @@ function Newest({ jobs, codes }: { jobs: Job[]; codes: Record<string, string> })
   );
 }
 
-function Tag({ tone, children }: { tone: 'open' | 'coop'; children: React.ReactNode }) {
-  const look =
-    tone === 'open' ? 'bg-emerald-50 text-emerald-900 ring-emerald-300' : 'bg-amber-50 text-amber-900 ring-amber-300';
+function Tag({ tone, children }: { tone: 'open' | 'closed' | 'coop'; children: React.ReactNode }) {
+  const look = {
+    open: 'bg-emerald-50 text-emerald-900 ring-emerald-300',
+    closed: 'bg-stone-100 text-stone-800 ring-stone-300',
+    coop: 'bg-amber-50 text-amber-900 ring-amber-300',
+  }[tone];
   return <span className={`rounded-sm px-2 py-0.5 ring-1 ring-inset ${look}`}>{children}</span>;
 }
 
@@ -341,7 +347,7 @@ function HowRead({ jobs }: { jobs: Job[] }) {
     ['Stack', sample.stack?.join(', '), 'Languages, frameworks and tools named in the text.'],
     [
       'Who may apply',
-      sample.elig === 'open' ? 'Master’s welcome' : sample.reqs?.join(', '),
+      [degreeVerdict(sample)?.text, ...(sample.reqs ?? [])].filter(Boolean).join(', ') || null,
       'Undergrad-only, year of study, clearance or citizenship rules, and whether a Master’s student or only co-op program students may apply. Shown only when the posting is clear.',
     ],
   ];

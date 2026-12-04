@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   balanceRows,
   daysAgo,
+  degreeVerdict,
   EMPTY_FILTERS,
   filterJobs,
   filtersFromSearch,
@@ -173,4 +174,13 @@ test('filtersFromSearch reads link filters and ignores a plain visit', () => {
   assert.equal(filtersFromSearch('?utm=x'), null);
   assert.deepEqual(filtersFromSearch('?role=Data&masters=1'), { ...EMPTY_FILTERS, role: 'Data', masters: '1' });
   assert.deepEqual(filtersFromSearch('?role=Nope&q=rust'), { ...EMPTY_FILTERS, q: 'rust' }); // unknown role dropped
+});
+
+test('degreeVerdict shows one degree level, Jev first', () => {
+  assert.deepEqual(degreeVerdict(job({ level: 'masters', elig: 'open' })), { text: 'Master’s welcome', tone: 'open' });
+  assert.deepEqual(degreeVerdict(job({ level: 'undergrad', elig: 'no' })), { text: 'Undergrad only', tone: 'closed' });
+  assert.deepEqual(degreeVerdict(job({ level: 'phd', elig: 'no' })), { text: 'PhD only', tone: 'closed' });
+  assert.equal(degreeVerdict(job({ level: 'unstated', elig: 'unclear' })), null);
+  assert.deepEqual(degreeVerdict(job({ elig: 'no' })), { text: 'Not for Master’s', tone: 'closed' }); // older rows
+  assert.equal(degreeVerdict(job({})), null);
 });

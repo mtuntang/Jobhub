@@ -105,6 +105,13 @@ class DetailsTest(unittest.TestCase):
             "Bilingual (French Speaking) would be an asset but not required. "
             "Bachelor's degree in Accounting. Expected target for the first year in this position."))
 
+    def test_undergraduate_or_higher_is_a_floor_not_undergrad_only(self):
+        # Capital One "Intern, Financial Analyst - Summer 2027" (indeed jk=620d0fd6a1ac2e4d) was tagged Undergrad only.
+        self.assertIsNone(requirements(
+            "Basic Qualifications\n* Currently enrolled in an undergraduate degree or higher from an accredited "
+            "university\nPreferred Qualifications\n* Previous internship/co-op experience"))
+        self.assertEqual(requirements("You must be currently enrolled in an undergraduate program."), ["Undergrad only"])
+
     def test_enrich_handles_missing_columns(self):
         df = enrich(pd.DataFrame([{"title": "SWE Co-op", "job_url": "a"}]), "2026-12-03")
         row = df.iloc[0]

@@ -43,8 +43,9 @@ class NeedsAskingTest(unittest.TestCase):
     def test_every_posting_not_yet_answered(self):
         row = {"kind": "Co-op", "job_url": "u1", "reqs": None}
         self.assertTrue(needs_asking(row, {}))
-        self.assertFalse(needs_asking(row, {"u1": {"elig": "open"}}))  # already answered
-        self.assertTrue(needs_asking({**row, "kind": "Full-time"}, {}))  # every kind is asked
+        self.assertFalse(needs_asking(row, {"u1": {"level": "masters"}}))  # already answered
+        self.assertFalse(needs_asking({**row, "kind": "Full-time"}, {}))  # full-time roles aren't asked
+        self.assertTrue(needs_asking({**row, "kind": None}, {}))  # unknown kind is asked
         self.assertTrue(needs_asking({**row, "reqs": ["Undergrad only"]}, {}))  # rule tags are cross-checked
 
 
@@ -69,13 +70,35 @@ class ApplyTest(unittest.TestCase):
                     else {"undergrad_only": 0.95, "coop_required": 0.1})
 
         out = add_eligibility(self.df(), {}, api_key="k", ask=fake)
-        self.assertEqual(len(asked), 5)  # all of them, Full-time and rule-tagged ones included
-        self.assertEqual(list(out["elig"]), ["open", "no", "no", "no", "no"])
+        self.assertEqual(len(asked), 4)  # everything but the Full-time "c"; rule-tagged "d" is cross-checked
+        self.assertEqual(list(out["elig"]), ["open", "no", None, "no", "no"])
+        self.assertEqual(list(out["level"]), ["masters", "undergrad", None, "undergrad", "undergrad"])
         self.assertEqual(out.at[0, "elig_p"], 0.93)
-        self.assertEqual(list(out["coop"]), ["yes", "no", "no", "no", "no"])  # asked in the same request
+        self.assertEqual(list(out["coop"]), ["yes", "no", None, "no", "no"])  # asked in the same request
+        self.assertIsNone(out.at[3, "reqs"])  # Jev settled the level, so the rule's degree tag goes
+
+    def test_jev_overrides_a_rule_tag_it_contradicts(self):
+        # Capital One: "an undergraduate degree or higher" was tagged Undergrad only; Jev read it as open (0.99).
+        df = pd.DataFrame([{"kind": "Internship", "job_url": "cap1", "reqs": ["Undergrad only", "Background check"],
+                            "description": "Currently enrolled in an undergraduate degree or higher."}])
+        out = add_eligibility(df, {}, api_key="k", ask=lambda *a: {"open_to_masters": 0.99, "coop_required": 0.1})
+        self.assertEqual(out.at[0, "level"], "masters")
+        self.assertEqual(out.at[0, "reqs"], ["Background check"])
+
+    def test_unsure_answers_keep_the_rule_tag(self):
+        df = pd.DataFrame([{"kind": "Co-op", "job_url": "x", "reqs": ["Undergrad only"],
+                            "description": "Students in an undergraduate program."}])
+        out = add_eligibility(df, {}, api_key="k", ask=lambda *a: {"undergrad_only": 0.7, "no_statement": 0.3})
+        self.assertEqual(out.at[0, "level"], "unstated")
+        self.assertEqual(out.at[0, "reqs"], ["Undergrad only"])
+
+    def test_phd_only_is_its_own_level(self):
+        df = pd.DataFrame([{"kind": "Internship", "job_url": "p", "reqs": None, "description": "PhD students only."}])
+        out = add_eligibility(df, {}, api_key="k", ask=lambda *a: {"phd_only": 0.95})
+        self.assertEqual((out.at[0, "level"], out.at[0, "elig"]), ("phd", "no"))
 
     def test_refresh_asks_again(self):
-        known = {"a": {"elig": "open", "elig_p": 0.9, "coop": "yes", "coop_p": 0.96}}
+        known = {"a": {"level": "masters", "elig": "open", "elig_p": 0.9, "coop": "yes", "coop_p": 0.96}}
         asked = []
         os.environ["JEV_REFRESH"] = "1"
         try:
@@ -83,7 +106,7 @@ class ApplyTest(unittest.TestCase):
                             ask=lambda s, k, *rest: asked.append(s) or {"open_to_masters": 0.8})
         finally:
             os.environ.pop("JEV_REFRESH")
-        self.assertEqual(len(asked), 5)  # "a" too, despite its cached answer
+        self.assertEqual(len(asked), 4)  # "a" too, despite its cached answer (Full-time "c" never)
 
     def test_max_zero_means_no_cap(self):
         rows = [{"kind": "Co-op", "job_url": f"u{i}", "reqs": None, "description": "Master's students welcome"}
@@ -101,7 +124,8 @@ class ApplyTest(unittest.TestCase):
 
     def test_reuses_previous_answers(self):
         asked = []
-        old = [{"job_url": "a", "elig": "open", "elig_p": 0.9, "coop": "yes", "coop_p": 0.96},
+        old = [{"job_url": "a", "level": "masters", "elig": "open", "elig_p": 0.9, "coop": "yes", "coop_p": 0.96},
+               {"job_url": "y", "elig": "open", "elig_p": 0.9},  # old three-class answer: asked again
                {"job_url": "z", "elig": None}]  # never asked: not part of the cache
         known = previous_answers(old)
         self.assertEqual(list(known), ["a"])
@@ -109,7 +133,7 @@ class ApplyTest(unittest.TestCase):
                               ask=lambda s, k, *rest: asked.append(s) or {"open_to_masters": 0.8})
         self.assertEqual(out.at[0, "elig"], "open")
         self.assertEqual(out.at[0, "coop"], "yes")  # the co-op answer survives a re-run too
-        self.assertEqual(len(asked), 4)  # everything except the cached "a"
+        self.assertEqual(len(asked), 3)  # everything except the cached "a" and the Full-time "c"
 
     def test_label_rows_reads_text_from_the_store(self):
         # An older row this run did not scrape: its text comes from the private store, keyed by URL.

@@ -1,10 +1,11 @@
 """Second layer for eligibility: ask Jev about the postings the rules left undecided.
 
 The rules in details.py read titles and keyword patterns. Half of the student postings say nothing
-matchable about who may apply, and a few say "Co-Op" while requiring a Master's. Every listed posting with
-a description is sent to Jev (TypeSafe's decision model): its eligibility sentences and two questions, who
-may apply and whether a school co-op program is required. Rule tags don't exempt a posting; asking about
-everything is the cross-check.
+matchable about who may apply, a few say "Co-Op" while requiring a Master's, and some misread a floor
+("an undergraduate degree or higher") as a cap. Every listed posting that isn't full-time is sent to Jev
+(TypeSafe's decision model): its eligibility sentences and two questions, which degree level may apply
+(Master's welcome / undergrad only / PhD only / not stated) and whether a school co-op program is required.
+When Jev is sure of the level, its answer replaces the rules' degree tag.
 
 Cost: $0.042 per million input tokens with free output, and the excerpt is ~4x smaller than the
 description, so ~2,000 postings cost about $0.16, once: answers are cached per URL. Set JEV_REFRESH=1 to
@@ -38,7 +39,7 @@ def provider() -> tuple[str, str, str] | None:
 def settings() -> tuple[float, float, float, int, int]:
     """Read at call time, not import time: .env is loaded after this module is imported."""
     return (float(os.getenv("JEV_MIN_OPEN", "0.60")),  # p(open to masters) needed to say "Master's welcome"
-            float(os.getenv("JEV_MIN_EXCL", "0.90")),  # p(undergrad only) needed to say "not for Master's"
+            float(os.getenv("JEV_MIN_EXCL", "0.90")),  # p(undergrad only / PhD only) needed to say so
             float(os.getenv("JEV_MIN_COOP", "0.75")),  # p(co-op program required) needed to say so
             int(os.getenv("JEV_MAX", "0")),  # bounds the cost of one run; 0 = no cap, every posting
             int(os.getenv("JEV_RPM", "0")))  # 0 = as fast as the workers can go
@@ -46,12 +47,20 @@ def settings() -> tuple[float, float, float, int, int]:
 # accept Master's, while this picked the right class 14 times out of 16 verifiable ones.
 QUESTION = "Which students may apply for this posting?"
 CRITERIA = {
-    "open_to_masters": "A Master's student is eligible: it names a Master's or graduate degree, or accepts any "
-                       "post-secondary/university student, or any student pursuing a degree.",
-    "undergrad_only": "A Master's student is NOT eligible: undergraduate/bachelor students only, a capped year of "
-                      "study, or a PhD-only requirement.",
+    "open_to_masters": "A Master's student is eligible: it names a Master's or graduate degree, accepts any "
+                       "post-secondary/university student or any student pursuing a degree, or sets a floor such as "
+                       "'an undergraduate degree or higher'.",
+    "undergrad_only": "Only undergraduate/bachelor students (or diploma/college students) may apply, or a capped "
+                      "year of study such as 2nd or 3rd year: a Master's student is not eligible.",
+    "phd_only": "Only PhD/doctoral students may apply: a Master's student is not eligible.",
     "no_statement": "The posting does not say which degree level or program may apply.",
 }
+# The class Jev chose, as stored in `level`; "unstated" still marks the posting as asked.
+LEVELS = {"open_to_masters": "masters", "undergrad_only": "undergrad", "phd_only": "phd"}
+ELIG = {"masters": "open", "undergrad": "no", "phd": "no", "unstated": "unclear"}
+# The rules' degree tags. When Jev is sure of the level its answer replaces them (rules misread "or higher").
+DEGREE_TAGS = ("Undergrad only", "Grad students only (Master's/PhD)")
+SKIP_KINDS = ("Full-time",)  # full-time roles aren't for students: Jev only reads the rest
 # Second question, free in the same request: two different things. "Open to Master's" says nothing about
 # whether the student must be enrolled in a school co-op program, and that is what decides most applications.
 COOP_QUESTION = (
@@ -86,13 +95,20 @@ def excerpt(text: str, limit: int = MAX_EXCERPT) -> str:
     return "\n".join(out)[:limit]
 
 
+def level(probabilities: dict, min_open: float = 0.60, min_excl: float = 0.90) -> tuple[str, float]:
+    """(level, probability): a level only when the model is clearly one way; anything mixed is "unstated"."""
+    p = {k: probabilities.get(k) or 0 for k in CRITERIA}
+    if p["open_to_masters"] >= min_open:
+        return "masters", p["open_to_masters"]
+    for cls in ("undergrad_only", "phd_only"):
+        if p[cls] >= min_excl:
+            return LEVELS[cls], p[cls]
+    return "unstated", p["no_statement"]
+
+
 def label(probabilities: dict, min_open: float = 0.60, min_excl: float = 0.90) -> str:
-    """A label only when the model is clearly one way; anything mixed stays unlabelled."""
-    if (probabilities.get("open_to_masters") or 0) >= min_open:
-        return "open"
-    if (probabilities.get("undergrad_only") or 0) >= min_excl:
-        return "no"
-    return "unclear"
+    """open / no / unclear: can a Master's student apply."""
+    return ELIG[level(probabilities, min_open, min_excl)[0]]
 
 
 def coop(coop_required: float, min_coop: float = 0.75) -> str:
@@ -104,9 +120,13 @@ def coop(coop_required: float, min_coop: float = 0.75) -> str:
     return "unclear"
 
 
+def in_scope(row) -> bool:
+    """Every posting that isn't full-time, whatever its rule tags (asking is the cross-check)."""
+    return bool(row.get("job_url")) and row.get("kind") not in SKIP_KINDS
+
+
 def needs_asking(row, known: dict) -> bool:
-    """Every posting not asked about before, whatever its kind or rule tags (the cross-check)."""
-    return bool(row.get("job_url")) and row.get("job_url") not in known
+    return in_scope(row) and row.get("job_url") not in known
 
 
 def model_for(endpoint: str, model: str) -> str:
@@ -171,12 +191,23 @@ def _ask(state: str, key: str, model: str | None = None, endpoint: str = TYPESAF
     return {**answer["probabilities"], "coop_required": (answers.get("coop") or {}).get("noul")}
 
 
-ANSWERS = ("elig", "elig_p", "coop", "coop_p")
+ANSWERS = ("level", "elig", "elig_p", "coop", "coop_p")
 
 
 def previous_answers(rows: list[dict]) -> dict:
-    """job_url -> the answers a previous run stored, for every row that was asked (the cache)."""
-    return {r["job_url"]: {k: r.get(k) for k in ANSWERS} for r in rows if r.get("job_url") and r.get("elig")}
+    """job_url -> the answers a previous run stored (the cache). Answers from before `level` existed (the
+    old three-class question) don't count, so those postings are asked again with the current question."""
+    return {r["job_url"]: {k: r.get(k) for k in ANSWERS} for r in rows if r.get("job_url") and r.get("level")}
+
+
+def reconcile(df: pd.DataFrame) -> pd.DataFrame:
+    """Where Jev settled the level, drop the rules' degree tags: one verdict per posting, not two that disagree."""
+    for i in df.index[df["level"].isin(["masters", "undergrad", "phd"])]:
+        tags = df.at[i, "reqs"] if "reqs" in df else None
+        if isinstance(tags, (list, tuple)):
+            kept = [t for t in tags if t not in DEGREE_TAGS]
+            df.at[i, "reqs"] = kept or None
+    return df
 
 
 def label_rows(rows: list[dict], known: dict, texts: dict[str, str], **kw) -> list[dict]:
@@ -188,9 +219,12 @@ def label_rows(rows: list[dict], known: dict, texts: dict[str, str], **kw) -> li
 
 
 def add_eligibility(df: pd.DataFrame, known: dict, api_key: str | None = None, ask=_ask) -> pd.DataFrame:
-    """Adds `elig` (open / no / unclear) and `elig_p` (the probability behind it) where rules were silent,
-    plus `coop` / `coop_p`. `known` maps job_url to a previous run's answers (see previous_answers)."""
-    df = df.assign(elig=None, elig_p=None, coop=None, coop_p=None)
+    """Adds `level` (masters / undergrad / phd / unstated), `elig` (open / no / unclear: may a Master's student
+    apply), `elig_p` (the probability behind it), and `coop` / `coop_p`, for every posting that isn't full-time.
+    `known` maps job_url to a previous run's answers (see previous_answers)."""
+    df = df.assign(level=None, elig=None, elig_p=None, coop=None, coop_p=None)
+    if "reqs" in df:
+        df["reqs"] = df["reqs"].astype(object)  # reconcile() writes lists back into it
     if api_key is not None:  # an explicit key (or "" for off) wins over the environment
         conf = (TYPESAFE_API, api_key, os.getenv("JEV_MODEL", "jev-1.14.0")) if api_key else None
     else:
@@ -201,13 +235,14 @@ def add_eligibility(df: pd.DataFrame, known: dict, api_key: str | None = None, a
     endpoint, key, model = conf
     min_open, min_excl, min_coop, max_per_run, rpm = settings()
 
-    known = {u: v for u, v in known.items() if v and v.get("elig")}
+    known = {u: v for u, v in known.items() if v and v.get("level")}
     if os.getenv("JEV_REFRESH", "").lower() in ("1", "true", "yes"):
         print("  eligibility layer: JEV_REFRESH set, asking again about postings that already have an answer")
         known = {}
     for i in df.index[df["job_url"].isin(known)]:  # reuse answers from previous runs, co-op one included
-        for k in ANSWERS:
-            df.at[i, k] = known[df.at[i, "job_url"]].get(k)
+        if in_scope(df.loc[i]):  # a posting now classed full-time drops its old answer
+            for k in ANSWERS:
+                df.at[i, k] = known[df.at[i, "job_url"]].get(k)
 
     def text(i) -> str:  # a missing description is NaN, and str(NaN) would send Jev the word "nan"
         d = df.at[i, "description"] if "description" in df else None
@@ -216,7 +251,7 @@ def add_eligibility(df: pd.DataFrame, known: dict, api_key: str | None = None, a
     todo = [i for i, row in df.iterrows() if needs_asking(row, known) and text(i)]
     if not todo:
         print("  eligibility layer: nothing new to ask")
-        return df
+        return reconcile(df)
     if max_per_run > 0:
         todo = todo[:max_per_run]
     pace = f"at {rpm}/min" if rpm > 0 else "no pacing"
@@ -238,14 +273,13 @@ def add_eligibility(df: pd.DataFrame, known: dict, api_key: str | None = None, a
     with ThreadPoolExecutor(8) as pool:
         for i, p in pool.map(work, todo):
             if p:
-                verdict = label(p, min_open, min_excl)
-                df.at[i, "elig"] = verdict
-                # not `key`: that name holds the API key, and the request closure reads it
-                prob_key = "undergrad_only" if verdict == "no" else "open_to_masters"
-                df.at[i, "elig_p"] = round(p.get(prob_key) or 0, 3)  # the probability behind the label shown
+                lvl, prob = level(p, min_open, min_excl)  # not `key`: that name holds the API key
+                df.at[i, "level"] = lvl
+                df.at[i, "elig"] = ELIG[lvl]
+                df.at[i, "elig_p"] = round(prob, 3)  # the probability behind the label shown
                 if p.get("coop_required") is not None:
                     df.at[i, "coop"] = coop(p["coop_required"], min_coop)
                     df.at[i, "coop_p"] = round(p["coop_required"], 3)
     if COSTS:
         print(f"  eligibility layer: spent ${sum(COSTS):.4f}")
-    return df
+    return reconcile(df)

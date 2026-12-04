@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import SiteHeader from '../site-header';
 import {
   DATE_RANGES,
+  degreeVerdict,
   EMPTY_FILTERS,
   filterJobs,
   filtersFromSearch,
@@ -308,6 +309,7 @@ function JobDetails({ job }: { job: Job }) {
   const facts = [job.mode, job.pay, term].filter(Boolean) as string[];
   const posted = shortDate(job.date_posted);
   const scraped = shortDate(job.scraped);
+  const degree = degreeVerdict(job);
   return (
     <>
       {(job.kind || facts.length > 0) && (
@@ -336,21 +338,23 @@ function JobDetails({ job }: { job: Job }) {
           {job.stack.join(' · ')}
         </p>
       ) : null}
-      {(job.elig === 'open' || job.elig === 'no' || job.coop === 'yes') && (
+      {(degree || job.coop === 'yes') && (
         <ul className="mt-2 flex flex-wrap items-center gap-1.5" aria-label="Eligibility">
-          {job.elig === 'open' && (
-            <li className={`${chip} bg-emerald-50 text-emerald-900 ring-1 ring-inset ring-emerald-200`}>
-              Master’s welcome
+          {degree && (
+            <li
+              className={`${chip} ring-1 ring-inset ${
+                degree.tone === 'open'
+                  ? 'bg-emerald-50 text-emerald-900 ring-emerald-200'
+                  : 'bg-stone-100 text-stone-800 ring-stone-300'
+              }`}
+            >
+              {degree.text}
               {typeof job.elig_p === 'number' && (
-                <span className="ml-1 font-normal tabular-nums text-emerald-700">{Math.round(job.elig_p * 100)}%</span>
-              )}
-            </li>
-          )}
-          {job.elig === 'no' && (
-            <li className={`${chip} bg-stone-100 text-stone-700 ring-1 ring-inset ring-stone-300`}>
-              Not for Master’s
-              {typeof job.elig_p === 'number' && (
-                <span className="ml-1 font-normal tabular-nums text-stone-600">{Math.round(job.elig_p * 100)}%</span>
+                <span
+                  className={`ml-1 font-normal tabular-nums ${degree.tone === 'open' ? 'text-emerald-700' : 'text-stone-600'}`}
+                >
+                  {Math.round(job.elig_p * 100)}%
+                </span>
               )}
             </li>
           )}
