@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { daysAgo, EMPTY_FILTERS, filterJobs, parseJobs, provinceOf, shortDate, type Job } from '../lib/jobs.ts';
+import {
+  daysAgo,
+  EMPTY_FILTERS,
+  filterJobs,
+  parseFilters,
+  parseJobs,
+  provinceOf,
+  shortDate,
+  type Job,
+} from '../lib/jobs.ts';
 
 const now = new Date(2026, 11, 3, 23, 30); // Dec 3, late evening local
 const job = (o: Partial<Job>): Job => ({
@@ -31,6 +40,30 @@ test('daysAgo counts local calendar days', () => {
   assert.equal(daysAgo('2026-12-03', now), 0);
   assert.equal(daysAgo('2026-11-30', now), 3);
   assert.equal(daysAgo(null, now), null);
+});
+
+test('type filter groups co-op/internship and part-time/contract', () => {
+  const jobs = (['Co-op', 'Internship', 'Full-time', 'Part-time', 'Contract', null] as const).map((kind, i) =>
+    job({ job_url: String(i), kind }),
+  );
+  const urls = (type: string) => filterJobs(jobs, { ...EMPTY_FILTERS, type }, now).map((j) => j.job_url);
+  assert.deepEqual(urls(''), ['0', '1', '2', '3', '4', '5']);
+  assert.deepEqual(urls('student'), ['0', '1']);
+  assert.deepEqual(urls('Internship'), ['1']);
+  assert.deepEqual(urls('Full-time'), ['2']);
+  assert.deepEqual(urls('other'), ['3', '4']);
+});
+
+test('parseFilters keeps only values the current options offer', () => {
+  assert.deepEqual(parseFilters(null), EMPTY_FILTERS);
+  assert.deepEqual(parseFilters('not json'), EMPTY_FILTERS);
+  assert.deepEqual(parseFilters('[1,2]'), EMPTY_FILTERS);
+  assert.deepEqual(
+    parseFilters(JSON.stringify({ q: 'python', type: 'student', province: 'BC', role: 'Data', days: '3' })),
+    { q: 'python', type: 'student', province: 'BC', role: 'Data', days: '3' },
+  );
+  // '30' was a date option before jobs were pruned to a week; 'XX' was never a province
+  assert.deepEqual(parseFilters(JSON.stringify({ days: '30', province: 'XX', type: 1, extra: 'x' })), EMPTY_FILTERS);
 });
 
 test('shortDate shows the year only outside the current one', () => {

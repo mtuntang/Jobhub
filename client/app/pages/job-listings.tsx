@@ -6,35 +6,37 @@ import {
   DATE_RANGES,
   EMPTY_FILTERS,
   filterJobs,
+  parseFilters,
   PROVINCES,
   ROLES,
   shortDate,
+  STUDENT_KINDS,
+  TYPES,
   type Filters,
   type Job,
   type LoadState,
 } from '@/lib/jobs';
-import { useStoredSet } from '@/lib/marks';
+import { useStored, useStoredSet } from '@/lib/storage';
 
 const PAGE = 20;
 
 type JobListingsProps = { jobs: Job[]; state: LoadState; onRetry: () => void; onBack: () => void };
 
 export default function JobListings({ jobs, state, onRetry, onBack }: JobListingsProps) {
-  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
+  const [filters, saveFilters] = useStored('jobhub:filters', parseFilters);
   const [visible, setVisible] = useState(PAGE);
   const filtered = useMemo(() => filterJobs(jobs, filters), [jobs, filters]);
   const active = Object.values(filters).some(Boolean);
   const [clicked, markClicked] = useStoredSet('jobhub:clicked');
   const [applied, markApplied] = useStoredSet('jobhub:applied');
 
-  const update = (key: keyof Filters) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    setFilters((f) => ({ ...f, [key]: e.target.value }));
+  const setFilters = (next: Filters) => {
+    saveFilters(next, JSON.stringify(next));
     setVisible(PAGE);
   };
-  const clear = () => {
-    setFilters(EMPTY_FILTERS);
-    setVisible(PAGE);
-  };
+  const update = (key: keyof Filters) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setFilters({ ...filters, [key]: e.target.value });
+  const clear = () => setFilters(EMPTY_FILTERS);
 
   return (
     <div className="min-h-screen bg-stone-50 text-custom-black">
@@ -48,13 +50,15 @@ export default function JobListings({ jobs, state, onRetry, onBack }: JobListing
 
       <main className="mx-auto max-w-5xl px-4 pb-16 pt-8">
         <h1 className="text-3xl font-bold tracking-tight">Job listings</h1>
-        <p className="mt-1 text-stone-600">Co-op and internship roles across Canada, newest first.</p>
+        <p className="mt-1 text-stone-600">
+          Co-op, internship and full-time tech roles across Canada from the past week.
+        </p>
         <p className="mt-1 max-w-prose text-sm text-stone-500">
           Pay, stack and requirements are read from each posting automatically. Check the listing before you apply.
         </p>
 
-        <div className="mt-6 grid gap-3 md:grid-cols-[2fr_1fr_1fr_1fr]">
-          <label className="relative block">
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_repeat(4,1fr)]">
+          <label className="relative block sm:col-span-2 lg:col-span-1">
             <span className="sr-only">Search</span>
             <svg
               viewBox="0 0 20 20"
@@ -76,6 +80,7 @@ export default function JobListings({ jobs, state, onRetry, onBack }: JobListing
               className={`${fieldClass} pl-10`}
             />
           </label>
+          <Select label="Job type" value={filters.type} onChange={update('type')} all="All job types" options={TYPES} />
           <Select
             label="Province"
             value={filters.province}
@@ -248,7 +253,13 @@ function JobDetails({ job }: { job: Job }) {
       {(job.kind || facts.length > 0) && (
         <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Job details">
           {job.kind && (
-            <li className={`${chip} bg-orange-50 text-custom-orange-ink ring-1 ring-inset ring-orange-200`}>
+            <li
+              className={`${chip} ring-1 ring-inset ${
+                STUDENT_KINDS.includes(job.kind)
+                  ? 'bg-orange-50 text-custom-orange-ink ring-orange-200'
+                  : 'bg-white text-stone-700 ring-stone-300'
+              }`}
+            >
               {job.kind}
             </li>
           )}

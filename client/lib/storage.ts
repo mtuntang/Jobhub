@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 
+// Per-browser state in localStorage (cleared with site data), synced across open tabs.
+
 // Tolerates missing, corrupt or hand-edited storage: anything that isn't a string array reads as empty.
 export function parseStored(raw: string | null): string[] {
   try {
@@ -10,35 +12,45 @@ export function parseStored(raw: string | null): string[] {
   }
 }
 
-// A Set of job URLs persisted in localStorage (per browser, cleared with site data).
-// Keyed by job_url because ids are reassigned when the data is reloaded.
-// shortcut: never pruned (~60 bytes per job, 5 MB quota), add pruning if it ever nears that.
-export function useStoredSet(key: string) {
-  const [items, setItems] = useState<Set<string>>(() => new Set());
+// `parse` must be a stable (module-level) function and must accept null and garbage.
+export function useStored<T>(key: string, parse: (raw: string | null) => T) {
+  const [value, setValue] = useState<T>(() => parse(null));
 
   useEffect(() => {
     try {
-      setItems(new Set(parseStored(localStorage.getItem(key))));
+      setValue(parse(localStorage.getItem(key)));
     } catch {
-      // storage disabled (private mode, blocked cookies): marks just won't persist
+      // storage disabled (private mode, blocked cookies): state just won't persist
     }
     // Fires only in the *other* open tabs when one tab writes (key is null on localStorage.clear()).
     const onStorage = (e: StorageEvent) => {
-      if (e.key === key || e.key === null) setItems(new Set(parseStored(e.newValue)));
+      if (e.key === key || e.key === null) setValue(parse(e.newValue));
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
-  }, [key]);
+  }, [key, parse]);
 
+  const save = (next: T, raw: string) => {
+    setValue(next);
+    try {
+      localStorage.setItem(key, raw);
+    } catch {}
+  };
+
+  return [value, save] as const;
+}
+
+const parseSet = (raw: string | null) => new Set(parseStored(raw));
+
+// A Set of job URLs (Viewed / Applied). Keyed by job_url because that is the only stable id.
+// shortcut: never pruned (~60 bytes per job, 5 MB quota), add pruning if it ever nears that.
+export function useStoredSet(key: string) {
+  const [items, save] = useStored(key, parseSet);
   const update = (url: string, on: boolean) => {
     const next = new Set(items);
     if (on) next.add(url);
     else next.delete(url);
-    setItems(next);
-    try {
-      localStorage.setItem(key, JSON.stringify(Array.from(next)));
-    } catch {}
+    save(next, JSON.stringify(Array.from(next)));
   };
-
   return [items, update] as const;
 }

@@ -6,7 +6,7 @@ export type Job = {
   location: string | null;
   date_posted: string | null;
   job_url: string;
-  kind?: 'Co-op' | 'Internship' | null;
+  kind?: Kind | null;
   mode?: 'Remote' | 'Hybrid' | 'On-site' | null;
   pay?: string | null;
   season?: string | null;
@@ -18,8 +18,11 @@ export type Job = {
 
 export type LoadState = 'loading' | 'ready' | 'error';
 
-export type Filters = { q: string; province: string; role: string; days: string };
-export const EMPTY_FILTERS: Filters = { q: '', province: '', role: '', days: '' };
+export type Kind = 'Co-op' | 'Internship' | 'Full-time' | 'Part-time' | 'Contract';
+export const STUDENT_KINDS: Kind[] = ['Co-op', 'Internship'];
+
+export type Filters = { q: string; type: string; province: string; role: string; days: string };
+export const EMPTY_FILTERS: Filters = { q: '', type: '', province: '', role: '', days: '' };
 
 export function parseJobs(data: unknown): Job[] {
   if (!Array.isArray(data)) throw new Error('jobs.json is not an array');
@@ -106,12 +109,50 @@ export const ROLES: Record<string, RegExp> = {
   'IT / Network': /\bIT\b|[Ss]upport|[Nn]etwork|[Hh]elp ?[Dd]esk/,
 };
 
-export const DATE_RANGES: [string, string][] = [
-  ['3', 'Past 3 days'],
-  ['7', 'Past week'],
-  ['14', 'Past 2 weeks'],
-  ['30', 'Past month'],
+export const TYPES: [string, string][] = [
+  ['student', 'Co-op & internship'],
+  ['Co-op', 'Co-op only'],
+  ['Internship', 'Internship only'],
+  ['Full-time', 'Full-time'],
+  ['other', 'Part-time & contract'],
 ];
+
+function matchesType(kind: Kind | null | undefined, type: string): boolean {
+  if (type === 'student') return STUDENT_KINDS.includes(kind as Kind);
+  if (type === 'other') return kind === 'Part-time' || kind === 'Contract';
+  return kind === type;
+}
+
+// The scraper keeps one week of postings (MAX_AGE_DAYS), so "past week" would be everything.
+export const DATE_RANGES: [string, string][] = [
+  ['1', 'Past 2 days'],
+  ['3', 'Past 3 days'],
+  ['5', 'Past 5 days'],
+];
+
+// Saved filters come from localStorage: keep only values the current options still offer.
+export function parseFilters(raw: string | null): Filters {
+  let saved: Record<string, unknown> = {};
+  try {
+    const value = JSON.parse(raw ?? '{}');
+    if (value && typeof value === 'object' && !Array.isArray(value)) saved = value;
+  } catch {}
+  const pick = (key: keyof Filters, allowed: string[]) =>
+    typeof saved[key] === 'string' && allowed.includes(saved[key] as string) ? (saved[key] as string) : '';
+  return {
+    q: typeof saved.q === 'string' ? saved.q.slice(0, 100) : '',
+    type: pick(
+      'type',
+      TYPES.map(([v]) => v),
+    ),
+    province: pick('province', Object.keys(PROVINCES)),
+    role: pick('role', Object.keys(ROLES)),
+    days: pick(
+      'days',
+      DATE_RANGES.map(([v]) => v),
+    ),
+  };
+}
 
 // Calendar-day diff in local time. `new Date('YYYY-MM-DD')` parses as UTC and lands a day early west of Greenwich.
 export function daysAgo(date: string | null, now = new Date()): number | null {
@@ -143,6 +184,7 @@ export function filterJobs(jobs: Job[], f: Filters, now = new Date()): Job[] {
         .toLowerCase();
       if (!terms.every((t) => hay.includes(t))) return false;
     }
+    if (f.type && !matchesType(job.kind, f.type)) return false;
     if (f.province && provinceOf(job.location) !== f.province) return false;
     if (role && !role.test(job.title ?? '')) return false;
     if (maxDays !== null) {

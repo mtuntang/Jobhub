@@ -9,14 +9,14 @@ scraper (scheduled) ──read, merge, write──▶ s3://<bucket>/data/jobs.js
 next build (static) ──aws s3 sync────────▶ s3://<bucket>/ (index.html…) ─┴▶ CloudFront ▶ browser
 ```
 
-Each scraper run downloads the published `jobs.json`, adds the new jobs, dedupes them (same URL, or same title and company on two sites), keeps Canadian jobs from the last 30 days, sorts newest first and uploads it again. The browser downloads that one file and filters it locally.
+Each scraper run downloads the published `jobs.json`, adds the new jobs, dedupes them (same URL, or same title and company on two sites), keeps Canadian jobs posted in the last 7 days (`MAX_AGE_DAYS`; older ones are pruned), sorts newest first and uploads it again. The browser downloads that one file and filters it locally.
 
 | Path | What it is |
 |---|---|
 | `scraper/main.py` | Runs [python-jobspy](https://github.com/speedyapply/JobSpy) per search term and site, then loads, merges and publishes `jobs.json`. |
-| `scraper/src/processors/aggregator.py` | The dedupe and 30-day merge (`clean`, `merge`). |
+| `scraper/src/processors/aggregator.py` | The dedupe, the 7-day prune and the merge (`clean`, `merge`). |
 | `scraper/src/processors/details.py` | Reads each posting's title and description into short fields: Co-op / Internship, Remote / Hybrid / On-site, employer-posted pay, term, tech stack, and eligibility notes (security clearance, citizens/PR only, school co-op program, year of study, GPA, French...). Descriptions themselves are not published. |
-| `client/` | Next.js 14 + Tailwind, exported as static files (`output: 'export'`). Landing page and job list with search, province, role and date filters. |
+| `client/` | Next.js 14 + Tailwind, exported as static files (`output: 'export'`). Landing page and job list with search, job type (co-op / internship / full-time / part-time & contract), province, role and date filters. Filters persist in `localStorage`. |
 | `client/lib/jobs.ts` | `jobs.json` row type and the filter logic. |
 | `client/lib/marks.ts` | Viewed / Applied marks, kept in the visitor's `localStorage` and synced across open tabs. |
 
@@ -48,7 +48,7 @@ yarn format                   # prettier
 
 ## AWS setup
 
-1. **S3 bucket**, private (Block Public Access on). Turn on **versioning**: it is the undo button if a bad run ever publishes a broken `jobs.json`.
+1. **S3 bucket**, private (Block Public Access on). Turn on **versioning**: it is the undo button if a bad run ever publishes a broken `jobs.json`. Add a lifecycle rule on prefix `data/` that expires **noncurrent versions after 7 days**, otherwise every run's old copy is kept forever.
 2. **CloudFront distribution** with the bucket as origin through Origin Access Control (OAC), default root object `index.html`. Optionally map 403/404 to `/404.html`.
 3. **Deploy the site**:
    ```bash
@@ -57,7 +57,7 @@ yarn format                   # prettier
    ```
    The `--exclude` matters: without it `--delete` removes the scraper's `jobs.json`. Give `_next/static/*` a long cache (the file names change each build) and `index.html` a short one.
 4. **Scraper schedule**: an EventBridge schedule running `scraper/Dockerfile` as an ECS Fargate task (or a GitHub Actions cron, free for public repos). Env vars come from `scraper/.env.example`. IAM: `s3:GetObject` and `s3:PutObject` on `arn:aws:s3:::<bucket>/data/jobs.json`. Don't let runs overlap: an overlapping run fails its upload instead of losing data, but it wastes the scrape.
-5. **Interval**: every 6 hours is a sensible floor. Set `HOURS_OLD` to about twice the interval, and keep `CACHE_SECONDS` (Cache-Control on `jobs.json`, default 300) below it.
+5. **Interval**: every 6 hours is a sensible floor. `MAX_AGE_DAYS` (default 7) controls the prune. Optionally set `HOURS_OLD` to about twice the interval so each run only fetches new postings, and keep `CACHE_SECONDS` (Cache-Control on `jobs.json`, default 300) below it.
 
 `NEXT_PUBLIC_API_URL` is only needed if `jobs.json` lives on a different origin. It defaults to `/data/jobs.json`.
 

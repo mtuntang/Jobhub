@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseStored } from '../lib/marks.ts';
+import { parseStored } from '../lib/storage.ts';
 
 test('parseStored reads string arrays and treats anything else as empty', () => {
   assert.deepEqual(parseStored('["https://a","https://b"]'), ['https://a', 'https://b']);
