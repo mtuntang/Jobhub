@@ -25,6 +25,17 @@ class DetailsTest(unittest.TestCase):
         self.assertEqual(kind("Analyst", "Permanent residents may apply", ""), None)  # not a permanent role
         self.assertIsNone(kind("Geomatics Technologist", "", ""))
 
+    def test_kind_ignores_past_experience_and_counts_finished_degrees(self):
+        # glassdoor jl=1010341966474 (Tigercat): a full-time developer role, was tagged Co-op
+        tigercat = (
+            "**Skills and Experience:**\n* Hands-on experience with control systems, either through internships, "
+            "co-op programs, or projects, is an asset\n**Qualifications:**\n* Bachelor's degree in computer science, "
+            "software engineering, electrical engineering"
+        )
+        self.assertEqual(kind("Electronic Systems Software Developer", tigercat, "fulltime", 32.0, "hourly"), "Full-time")
+        self.assertEqual(kind("Developer", "Join our 8-month co-op term. Currently pursuing a Bachelor's degree", ""),
+                         "Co-op")
+
     def test_kind(self):
         self.assertEqual(kind("Software Engineer Co-op", "", ""), "Co-op")
         self.assertEqual(kind("Stagiaire en développement cloud", "", ""), "Internship")
@@ -73,8 +84,16 @@ class DetailsTest(unittest.TestCase):
         )
         self.assertEqual(requirements("Have a minimum average of 70% GPA (B-). Be returning to full-time in person "
                                       "studies"), ["Must return to school after", "Min average 70%"])
-        self.assertEqual(requirements("Currently pursuing an undergraduate degree"), ["Undergrad students"])
-        self.assertEqual(requirements("Pursuing a Master's or PhD in CS"), ["Grad students (Master's/PhD)"])
+        self.assertEqual(requirements("Currently pursuing an undergraduate degree"), ["Undergrad only"])
+        self.assertEqual(requirements("Pursuing a Master's or PhD in CS"), ["Grad students only (Master's/PhD)"])
+        # indeed jk=80ae48f5f8db5711 (NVIDIA): "BS" abbreviation was missed
+        self.assertEqual(requirements("**What we need to see:**\n* Pursuing BS in Computer Science or equivalent "
+                                      "program area"), ["Undergrad only"])
+        self.assertEqual(requirements("Currently enrolled in a BEng or BASc program"), ["Undergrad only"])
+        self.assertEqual(requirements("Pursuing an MSc or PhD in Machine Learning"),
+                         ["Grad students only (Master's/PhD)"])
+        self.assertIsNone(requirements("Pursuing a BS, MS, or PhD in Computer Science"))
+        self.assertIsNone(requirements("Proficient with MS Office. BA team experience."))
         self.assertEqual(requirements("* Completed 2nd year of Computer Science"), ["2nd year"])
         self.assertEqual(requirements("students in 3rd or 4th year, or completed second year of study"),
                          ["2nd/3rd/4th year"])

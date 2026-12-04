@@ -101,8 +101,13 @@ REQUIREMENTS = [
     ("Driver's licence", re.compile(r"driver'?s?'? licen[cs]e", _R)),
     ("Background check", re.compile(r"background (check|screening)|criminal record check|police (clearance|check)", _R)),
 ]
-UNDERGRAD = re.compile(r"\bundergrad(uate)?\b|\bbachelor'?s?\b", re.I)
-GRAD = re.compile(r"\bmaster'?s?\b|\bph\.?d\b|(?<!under)\bgraduate (student|program|degree|studies)\b", re.I)
+# Words are case-insensitive; degree abbreviations (BS, BSc, BEng, MS, MSc...) are case-sensitive so "ms" or
+# "ba" inside prose don't count, and all of them still need study wording nearby (see requirements()).
+UNDERGRAD = re.compile(
+    r"(?i:\bundergrad(uate)?\b|\bbachelor'?s?\b)|\b(B\.?Sc?|B\.?A\.?Sc|B\.?Eng|B\.?Comm?|B\.?Math|B\.?Tech|BA)\b")
+GRAD = re.compile(
+    r"(?i:\bmaster'?s?\b|\bph\.?d\b|(?<!under)\bgraduate (student|program|degree|studies)\b)|"
+    r"\b(M\.?Sc?|M\.?Eng|M\.?A\.?Sc|MBA|MMath)\b")
 YEAR = re.compile(r"\b(1st|2nd|3rd|4th|first|second|third|fourth|final)(?:\s+or\s+(1st|2nd|3rd|4th|first|second|third|fourth|final))?[- ]year\b", re.I)
 ORDINAL = {"first": "1st", "second": "2nd", "third": "3rd", "fourth": "4th"}
 # A degree or year only counts as an eligibility note next to study wording:
@@ -125,7 +130,7 @@ def requirements(text: str) -> list[str] | None:
     under = any(_near(text, m, STUDYING, 50) for m in UNDERGRAD.finditer(text))
     grad = any(_near(text, m, STUDYING, 50) for m in GRAD.finditer(text))
     if under != grad:  # both mentioned means either is fine
-        found.append("Undergrad students" if under else "Grad students (Master's/PhD)")
+        found.append("Undergrad only" if under else "Grad students only (Master's/PhD)")
     years = []
     for m in YEAR.finditer(text):
         if not _near(text, m, STUDY_YEAR, 40, 40):
@@ -158,6 +163,11 @@ STUDENT_DESC = re.compile(
 EXPERIENCE = re.compile(
     r"\b(\d{1,2})\s*\+?\s*(?:(?:-|–|to)\s*\d{1,2}\s*)?(?:years?|yrs?)\s+(?:of\s+)?(?:\w+\s+){0,3}experience", re.I)
 PERMANENT = re.compile(r"\bpermanent\b(?!\s+residen)|\bfull[- ]time,? (permanent|regular)\b", re.I)
+# "experience ... through internships, co-op programs, or projects, is an asset" is about the past, not this role.
+ASIDE_BEFORE = re.compile(r"\b(through|via|previous|prior|past|former)\b[^.\n]{0,40}$", re.I)
+ASIDE_AFTER = re.compile(r"^[^.\n]{0,80}?\b((is|are|would be) (an? )?(asset|plus|bonus)|preferred|nice to have)\b", re.I)
+# A finished degree as a requirement means a graduate hire; "pursuing a Bachelor's degree" does not count.
+DEGREE = re.compile(r"\b(bachelor'?s?|master'?s?|university|college) (degree|diploma)\b", re.I)
 
 
 def kind(title: str, description: str, job_type: str, pay_lo=None, interval=None) -> str | None:
@@ -177,8 +187,13 @@ def kind(title: str, description: str, job_type: str, pay_lo=None, interval=None
     if SENIOR_TITLE.search(title) or LEVEL_TITLE.search(title):
         return "Full-time"
 
-    student = len(STUDENT_DESC.findall(description))
+    student = sum(
+        1 for m in STUDENT_DESC.finditer(description)
+        if not ASIDE_BEFORE.search(description[max(0, m.start() - 60): m.start()])
+        and not ASIDE_AFTER.search(description[m.end(): m.end() + 100])
+    )
     full_time = sum(1 for m in EXPERIENCE.finditer(description) if int(m[1]) >= 2)
+    full_time += any(not _near(description, m, STUDYING, 50) for m in DEGREE.finditer(description))
     full_time += bool(PERMANENT.search(description))
     full_time += interval == "yearly" and not pd.isna(pay_lo) and pay_lo >= 70000
     if student > full_time:
