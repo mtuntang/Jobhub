@@ -27,6 +27,8 @@ def merge(new: pd.DataFrame, old: list[dict], today: date) -> list[dict]:
     # New rows go first so their copy wins the dedupe.
     df = clean(pd.concat([new, pd.DataFrame(old, columns=COLUMNS)], ignore_index=True))
     posted = pd.to_datetime(df["date_posted"].astype(str).str[:10], format="%Y-%m-%d", errors="coerce")
+    # Glassdoor dates are UTC, so a job can look posted "tomorrow"; never later than the scrape.
+    posted = posted.clip(upper=pd.Timestamp(today))
     cutoff = pd.Timestamp(today - timedelta(days=MAX_AGE_DAYS))
     keep = (posted >= cutoff) & df["location"].str.contains("Canada", na=False)
     df = df[keep].assign(date_posted=posted[keep].dt.strftime("%Y-%m-%d"))

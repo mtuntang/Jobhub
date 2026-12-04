@@ -135,6 +135,7 @@ def requirements(text: str) -> list[str] | None:
             if y not in years:
                 years.append(y)
     if years:
+        years.sort(key=["1st", "2nd", "3rd", "4th", "final"].index)
         found.append(f"{'/'.join(years)} year")
     if m := GPA.search(text):
         value = (m[1] or m[2]).replace(" ", "")
@@ -143,15 +144,18 @@ def requirements(text: str) -> list[str] | None:
 
 
 def kind(title: str, description: str, job_type: str) -> str | None:
-    """Co-op vs internship: the title decides, then the description's majority, then jobspy's job_type."""
+    """Co-op vs internship from the title. Only "Student" titles fall back to the description, because
+    full-time postings often mention interns in passing ("Data Engineer I" is not an internship)."""
     if CO_OP.search(title):
         return "Co-op"
     if INTERN.search(title):
         return "Internship"
-    co, intern = len(CO_OP.findall(description)), len(INTERN.findall(description))
-    if co or intern:
-        return "Co-op" if co >= intern else "Internship"
-    return "Internship" if "internship" in job_type else None
+    if re.search(r"\bstudent\b", title, re.I):
+        co, intern = len(CO_OP.findall(description)), len(INTERN.findall(description))
+        if co or intern:
+            return "Co-op" if co >= intern else "Internship"
+        return "Internship" if "internship" in job_type else None
+    return None
 
 
 def mode(text: str, is_remote: bool) -> str | None:
@@ -170,7 +174,7 @@ def pay(lo, hi, interval, currency, source) -> str | None:
         return None
     hi = lo if pd.isna(hi) else hi
     def fmt(v):
-        return f"{v:,.0f}" if v >= 1000 else f"{v:g}"
+        return f"{v:,.0f}" if v >= 1000 or v == int(v) else f"{v:.2f}"
 
     sign = "$" if currency in (None, "CAD") or pd.isna(currency) else f"{currency} "
     amount = fmt(lo) if lo == hi else f"{fmt(lo)}–{fmt(hi)}"

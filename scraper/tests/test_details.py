@@ -13,8 +13,8 @@ class DetailsTest(unittest.TestCase):
         self.assertEqual(kind("Software Engineer Co-op", "", ""), "Co-op")
         self.assertEqual(kind("Stagiaire en développement cloud", "", ""), "Internship")
         self.assertEqual(kind("Software Development Student", "a 4 month co-op term", ""), "Co-op")
-        self.assertEqual(kind("Analyst", "", "fulltime, internship"), "Internship")
-        self.assertIsNone(kind("Analyst", "", "fulltime"))
+        self.assertEqual(kind("Student Analyst", "", "fulltime, internship"), "Internship")
+        self.assertIsNone(kind("Data Engineer I", "our co-op and intern alumni", "fulltime, internship"))
 
     def test_mode(self):
         self.assertEqual(mode("Hybrid: 3 days on-site", False), "Hybrid")
@@ -25,7 +25,8 @@ class DetailsTest(unittest.TestCase):
 
     def test_pay(self):
         self.assertEqual(pay(23.0, 37.0, "hourly", "CAD", "direct_data"), "$23–37/hr")
-        self.assertEqual(pay(28.5, 28.5, "hourly", "CAD", "direct_data"), "$28.5/hr")
+        self.assertEqual(pay(24.45, 30.6, "hourly", "CAD", "direct_data"), "$24.45–30.60/hr")
+        self.assertEqual(pay(28.5, 28.5, "hourly", "CAD", "direct_data"), "$28.50/hr")
         self.assertEqual(pay(60000.0, float("nan"), "yearly", "USD", "direct_data"), "USD 60,000/yr")
         self.assertEqual(pay(6000.0, 6000.0, "monthly", "CAD", "direct_data"), "$6,000/mo")
         self.assertIsNone(pay(113500.0, 141750.0, "yearly", "CAD", "estimated"))
@@ -59,6 +60,8 @@ class DetailsTest(unittest.TestCase):
         self.assertEqual(requirements("Currently pursuing an undergraduate degree"), ["Undergrad students"])
         self.assertEqual(requirements("Pursuing a Master's or PhD in CS"), ["Grad students (Master's/PhD)"])
         self.assertEqual(requirements("* Completed 2nd year of Computer Science"), ["2nd year"])
+        self.assertEqual(requirements("students in 3rd or 4th year, or completed second year of study"),
+                         ["2nd/3rd/4th year"])
 
     def test_requirements_ignore_boilerplate(self):
         self.assertIsNone(requirements(

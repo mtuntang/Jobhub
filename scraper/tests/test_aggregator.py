@@ -50,6 +50,10 @@ class MergeTest(unittest.TestCase):
         self.assertEqual([(r["job_url"], r["date_posted"]) for r in rows], [("b", "2026-12-03"), ("a", "2026-12-02")])
         self.assertEqual(list(rows[0]), COLUMNS)
 
+    def test_posted_date_never_after_today(self):
+        rows = merge(pd.DataFrame([job("a", posted="2026-12-04")]), [], TODAY)
+        self.assertEqual(rows[0]["date_posted"], "2026-12-03")
+
     def test_first_run_with_no_published_file(self):
         self.assertEqual(len(merge(pd.DataFrame([job("a")]), [], TODAY)), 1)
 
