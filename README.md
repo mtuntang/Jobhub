@@ -1,53 +1,77 @@
-<img width="1111" alt="SCR-20231231-cxlo" src="https://github.com/jobless-devs/Jobhub/assets/99154887/b754b7ba-36ef-44f3-a14f-5c80461d00b7">
+# JobHub
 
-# 👉 The 🚫ther “hub” you'll visit daily! 🙊🌟
+Co-op and internship listings from Indeed, Glassdoor and (with proxies) LinkedIn, scraped daily into one searchable list. One click opens the original posting.
 
-> Quick link to the latest update: [https://docs.google.com/document/d/1iAg287oxtnhR0tiD2PpY4js-MbZfZNoQ6-4iXsIimcE/edit](https://docs.google.com/document/d/1iAg287oxtnhR0tiD2PpY4js-MbZfZNoQ6-4iXsIimcE/edit) 
+## How it works
 
+```
+scraper (Docker, scheduled)
+  └─ aggregated_jobs.csv ──▶ S3  YYYY/MM/DD/aggregated_jobs.csv
+                               └─ put event ──▶ Lambda ProcessAggregatedJobsCsv
+                                                 └─ starts Glue job ──▶ RDS Postgres `jobs`
+client (Next.js) ──GET──▶ API Gateway /jobs ──▶ Lambda FetchJobsDataFiltered ──▶ RDS
+```
 
-### 💡 Inspiration
-The co-op job search can be daunting. 🤔 Think about how often you input keywords like:
-When you are in the co-op job search process. You'll search for 
-- 🖥️ Software Engineer Intern 
-- 🖥️ Software Engineer Co-op 
-- 🖥️ Software Developer Intern 
-- 🖥️ Software Developer Co-op 
-- 📊 Data Engineer Intern 
-- 📊 Data Engineer Co-op
-- 🤖 Machine Learning Engineer Intern
-- 🤖 Machine Learning Engineer Co-op 
+| Path | What it is |
+|---|---|
+| `scraper/` | Python. Runs [python-jobspy](https://github.com/speedyapply/JobSpy) per search term and site, dedupes, writes a CSV shaped for the `jobs` table, uploads to S3. |
+| `scripts/glue/jobhub-glue-s3-to-rds.py` | Glue job: keeps the last 30 days of Canadian rows, inserts into Postgres (`ON CONFLICT DO NOTHING` on `job_url`). |
+| `lambdas/functions/ProcessAggregatedJobsCsv.py` | S3 trigger that starts the Glue job. |
+| `lambdas/functions/FetchJobsDataFiltered.py` | The jobs API. Optional filters: `location`, `postedWithin` (days), `title`. |
+| `lambdas/layers/` | Shared DB config/connection and province mapping layers. |
+| `database/create_tables.sql` | `jobs` table schema. |
+| `client/` | Next.js 14 + Tailwind. Landing page and job list with search, province, role and date filters (filtered in the browser). |
 
-...and so on. You diligently place these into platforms like Indeed, LinkedIn, Glassdoor, and more. Initially, enthusiasm 🚀 fuels your search, but after weeks without success, it can wear you down. 😞
+`FetchJobsDataFiltered.py` is the one the client uses. `FetchJobsData.py` and `FetchJobsDataLimited.py` are older variants.
 
-Enter "_JobHubSFU.com_", where you're greeted by a curated list of job opportunities, aggregated from various platforms based on common search terms. One-click 🖱️ takes you directly to the application. 
+## Run locally
 
-Our mission is to ease your transition from student 🎓 to professional 💼 and guide you into the next chapter of your career.
+Scraper (Python 3.12):
 
-### 🌅 What's On The Horizon? 
-Being newcomers to these technologies, we're still in the blueprint phase. Here's a roadmap:
-1. 🧭 Broaden our horizons by researching more capabilities and tools.
-2. 🛠️ Finalize our tech stack and architectural design.
-3. 📝 Segment the project into sizable tasks.
-4. 🔍 Further dissect these tasks into actionable tickets that can be individually managed.
-5. 🤝 Collaborate during the foundational setup.
-6. 🖥️ Build a functional, user-friendly application.
-7. 🚀 Launch to the web.
-8. 🚪 Open our doors to external developer contributions, expanding beyond just CS roles.
+```bash
+cd scraper
+cp .env.example .env          # leave S3_BUCKET_NAME empty to skip the upload
+python -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python main.py      # writes data/aggregated/aggregated_jobs.csv
+.venv/bin/python -m unittest discover -s tests
+```
 
-In-depth documentation 📚 will accompany the project, ensuring that even those with minimal experience can jump in and contribute. It's an exciting venture, especially for those keen on exploring Amazon Web Services (AWS) and the intricacies of software development.
+or with Docker: `./run.sh` (reads `scraper/.env`).
 
-### 🌟 Potential Extensions:
-- **User Profiles**: Tailored by major, experience level, and more.
-  - 🎨 Custom experiences can be curated based on these details.
-- **More Platforms**: The more, the merrier. 🎉
-  - 🕷️ Custom scrapers will be necessary due to unique site structures.
-- **Notifications**: 📧 Email or messages via AWS SNS for daily updates.
-- **Resume Review**: 📄 Share your CV and receive constructive feedback (or a gentle roast 🍖).
+Client (Node 22.18+, Yarn 1):
 
-... and countless other possibilities! 🌌
+```bash
+cd client
+cp .env.example .env.local    # set NEXT_PUBLIC_API_URL
+yarn install
+yarn dev                      # http://localhost:3000
+yarn test                     # filter logic
+yarn lint && yarn build
+yarn format                   # prettier
+```
 
-For a sneak peek into our architectural vision, check out the preliminary diagram below. Or [here](https://miro.com/app/board/uXjVNX2YT9k=/?share_link_id=732210735449). 
+Without `NEXT_PUBLIC_API_URL` the job list shows a "No API configured" message.
 
-![image](https://github.com/jobless-devs/Jobhub/assets/99154887/49fc7c8f-3ee5-426e-9223-4a33a9baa906)
+## AWS setup
 
-# 🌟 Next Step 👉🚀 [docs/README.md](docs/README.md) 
+1. **RDS Postgres**: run `database/create_tables.sql`.
+2. **S3 bucket**: set it as `S3_BUCKET_NAME` for the scraper. Add an event notification for `PUT` on suffix `aggregated_jobs.csv` → `ProcessAggregatedJobsCsv`.
+3. **Glue Python shell job** `jobhub-glue-s3-to-rds` (or set `GLUE_JOB_NAME` on the trigger Lambda) running `scripts/glue/jobhub-glue-s3-to-rds.py`. Job parameters: `--DB_HOST --DB_PORT --DB_NAME --DB_USER --DB_PASSWORD`, plus `--additional-python-modules psycopg2-binary`. It needs a network connection to the RDS VPC. The trigger passes `--S3_PATH`.
+4. **Lambda `ProcessAggregatedJobsCsv`**: role needs `glue:StartJobRun`.
+5. **Lambda `FetchJobsDataFiltered`** (Python): env `DB_HOST DB_PORT DB_NAME DB_USER DB_PASSWORD`, optional `CORS_ORIGIN` (default `*`). Layers: the three in `lambdas/layers/` plus a **psycopg2 layer built for Amazon Linux**. `lambdas/packages/` has no compiled `_psycopg` binary, so it won't import as is. Put it in the RDS VPC.
+6. **API Gateway** `GET /jobs` → `FetchJobsDataFiltered`. Proxy and non-proxy integrations both work. Enable CORS for the client's origin.
+7. **Client**: build with `--build-arg NEXT_PUBLIC_API_URL=https://<api-id>.execute-api.<region>.amazonaws.com/prod/jobs` (`client/Dockerfile`) or set the env var on your host. It is inlined at build time.
+8. **Scraper schedule**: e.g. an EventBridge-scheduled ECS task from `scraper/Dockerfile`, with `s3:PutObject` on the bucket and the env vars from `scraper/.env.example`. It exits non-zero when nothing was scraped.
+
+## Scraper settings
+
+See `scraper/.env.example`. Defaults to `SITE_NAMES=indeed,glassdoor`. LinkedIn rate-limits (HTTP 429) without `PROXIES`; ZipRecruiter is US-only.
+
+## Known limits
+
+- Filtering happens in the browser over the full list. Fine for a few thousand rows; beyond that use the Lambda's query params and add pagination.
+- Glassdoor often omits the province ("Toronto, Canada"); the province filter falls back to a table of major cities in `client/lib/jobs.ts`.
+
+## License
+
+Apache 2.0. Scraping by [JobSpy](https://github.com/speedyapply/JobSpy).
