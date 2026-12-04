@@ -1,40 +1,71 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import SiteHeader from '../site-header';
 import {
+  COOP_OPTIONS,
   DATE_RANGES,
+  DEGREES,
   degreeVerdict,
   EMPTY_FILTERS,
   filterJobs,
   filtersFromSearch,
+  forAudience,
+  MODES,
   OTHER_HALL,
+  pageWindow,
+  parseAudience,
   parseFilters,
   PROVINCES,
   ROLES,
   shortDate,
   STUDENT_KINDS,
   TYPES,
+  type Audience,
   type Filters,
   type Job,
 } from '@/lib/jobs';
+import { useAudience } from '@/lib/audience';
 import { useStored, useStoredSet } from '@/lib/storage';
 import { useJobs } from '@/lib/use-jobs';
 
 const PAGE = 20;
+const nf = new Intl.NumberFormat('en-CA');
+
+const COPY: Record<Audience, { lede: string; noun: string }> = {
+  students: {
+    lede: 'Co-op, internship, part-time and contract roles across Canada, each read for term, pay, stack and who may apply.',
+    noun: 'student roles',
+  },
+  fulltime: {
+    lede: 'Full-time roles across Canada, each read for pay, work mode, stack and requirements.',
+    noun: 'full-time roles',
+  },
+};
 
 export default function JobListings() {
   const { jobs, state, reload: onRetry } = useJobs();
-  const [filters, saveFilters] = useStored('jobhub:filters', parseFilters);
-  const [visible, setVisible] = useState(PAGE);
-  const filtered = useMemo(() => filterJobs(jobs, filters), [jobs, filters]);
+  const [audience, setAudience] = useAudience();
+  // Each half of the site keeps its own saved filters, so switching back finds them as they were.
+  const [filters, saveFilters] = useStored(`jobhub:filters:${audience}`, parseFilters);
+  const [page, setPage] = useState(1);
+  const scoped = useMemo(() => forAudience(jobs, audience), [jobs, audience]);
+  const filtered = useMemo(() => filterJobs(scoped, filters), [scoped, filters]);
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE));
+  const current = Math.min(page, pages);
+  const shown = filtered.slice((current - 1) * PAGE, current * PAGE);
   const active = Object.values(filters).some(Boolean);
   const [clicked, markClicked] = useStoredSet('jobhub:clicked');
   const [applied, markApplied] = useStoredSet('jobhub:applied');
+  const listTop = useRef<HTMLDivElement>(null);
 
   const setFilters = (next: Filters) => {
     saveFilters(next, JSON.stringify(next));
-    setVisible(PAGE);
+    setPage(1);
+  };
+  const switchAudience = (next: Audience) => {
+    setAudience(next);
+    setPage(1);
   };
   const update = (key: keyof Filters) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setFilters({ ...filters, [key]: e.target.value });
@@ -44,26 +75,53 @@ export default function JobListings() {
     [jobs],
   );
 
-  // A link from the plan (/jobs/?role=Data) replaces the saved filters once, then the URL goes back to plain.
+  const goTo = useCallback(
+    (n: number) => {
+      const next = Math.min(Math.max(1, n), pages);
+      if (next === current) return;
+      setPage(next);
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      listTop.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    },
+    [pages, current],
+  );
+
+  // ← and → turn pages, except while typing in a field.
   useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if ((e.target as HTMLElement).closest('input, select, textarea, [contenteditable]')) return;
+      if (e.key === 'ArrowLeft') goTo(current - 1);
+      if (e.key === 'ArrowRight') goTo(current + 1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [goTo, current]);
+
+  // A link (/jobs/?for=students&role=Data) sets the half and replaces its saved filters once, then the URL goes plain.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const target = params.has('for') ? parseAudience(params.get('for')) : audience;
+    if (params.has('for')) setAudience(target);
     const fromLink = filtersFromSearch(window.location.search);
-    if (!fromLink) return;
-    saveFilters(fromLink, JSON.stringify(fromLink));
-    window.history.replaceState(null, '', window.location.pathname);
+    if (fromLink) localStorage.setItem(`jobhub:filters:${target}`, JSON.stringify(fromLink));
+    if (fromLink && target === audience) saveFilters(fromLink, JSON.stringify(fromLink));
+    if (params.size) window.history.replaceState(null, '', window.location.pathname);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
   }, []);
 
+  const students = audience === 'students';
   return (
     <div className="min-h-screen text-custom-black">
-      <SiteHeader current="directory" updated={updated} />
+      <SiteHeader current="directory" updated={updated} audience={audience} onAudience={switchAudience} />
 
-      <main className="mx-auto max-w-6xl px-4 pb-16 pt-8 md:px-8">
-        <h1 className="font-signage text-3xl">Directory</h1>
-        <p className="mt-1 text-stone-600">
-          Co-op, internship and full-time tech roles across Canada from the past week.
-        </p>
+      <main className="mx-auto max-w-6xl px-4 pb-28 pt-8 md:px-8 xl:pb-16">
+        <div className="border-b-2 border-custom-black pb-3">
+          <h1 className="font-signage text-3xl">{students ? 'Student roles' : 'Full-time roles'}</h1>
+        </div>
+        <p className="mt-3 max-w-prose text-pretty text-stone-700">{COPY[audience].lede}</p>
         <p className="mt-1 max-w-prose text-sm text-stone-600">
-          Pay, stack and requirements are read from each posting automatically. Check the listing before you apply.
+          Read from each posting automatically. Check the listing before you apply.
         </p>
 
         <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -73,7 +131,7 @@ export default function JobListings() {
               viewBox="0 0 20 20"
               fill="currentColor"
               aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-stone-500"
+              className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-stone-600"
             >
               <path
                 fillRule="evenodd"
@@ -89,7 +147,15 @@ export default function JobListings() {
               className={`${fieldClass} pl-10`}
             />
           </label>
-          <Select label="Job type" value={filters.type} onChange={update('type')} all="All job types" options={TYPES} />
+          {students && (
+            <Select
+              label="Job type"
+              value={filters.type}
+              onChange={update('type')}
+              all="All job types"
+              options={TYPES}
+            />
+          )}
           <Select
             label="Province"
             value={filters.province}
@@ -111,30 +177,47 @@ export default function JobListings() {
             all="Any date"
             options={DATE_RANGES}
           />
+          <Select
+            label="Work mode"
+            value={filters.mode}
+            onChange={update('mode')}
+            all="Any work mode"
+            options={MODES}
+          />
+          {students && (
+            <>
+              <Select
+                label="Degree level"
+                value={filters.degree}
+                onChange={update('degree')}
+                all="Any degree level"
+                options={DEGREES}
+              />
+              <Select
+                label="Co-op program"
+                value={filters.coop}
+                onChange={update('coop')}
+                all="Co-op program: any"
+                options={COOP_OPTIONS}
+              />
+            </>
+          )}
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wide text-stone-600">Shortlist</span>
-          <Toggle
-            active={filters.masters === '1'}
-            tone="emerald"
-            onClick={() => setFilters({ ...filters, masters: filters.masters === '1' ? '' : '1' })}
-          >
-            Master’s welcome
-          </Toggle>
-          <Toggle
-            active={filters.coop === '1'}
-            tone="amber"
-            onClick={() => setFilters({ ...filters, coop: filters.coop === '1' ? '' : '1' })}
-          >
-            Co-op program required
-          </Toggle>
-        </div>
-
-        <div className="mt-6 flex min-h-6 items-center justify-between text-sm text-stone-600">
-          <p aria-live="polite">{state === 'ready' && `${filtered.length} of ${jobs.length} jobs`}</p>
+        <div
+          ref={listTop}
+          className="mt-6 flex min-h-6 scroll-mt-4 flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-stone-700"
+        >
+          <p aria-live="polite">
+            {state === 'ready' &&
+              (filtered.length
+                ? `${nf.format((current - 1) * PAGE + 1)}–${nf.format((current - 1) * PAGE + shown.length)} of ${nf.format(filtered.length)} ${COPY[audience].noun}` +
+                  (filtered.length < scoped.length ? ` (${nf.format(scoped.length)} in all)` : '') +
+                  (pages > 1 ? ` · page ${current} of ${pages}` : '')
+                : `0 of ${nf.format(scoped.length)} ${COPY[audience].noun}`)}
+          </p>
           {active && (
-            <button onClick={clear} className="font-medium text-custom-orange-ink hover:underline">
+            <button onClick={clear} className="font-semibold text-custom-black underline hover:no-underline">
               Clear filters
             </button>
           )}
@@ -144,26 +227,26 @@ export default function JobListings() {
         {state === 'error' && (
           <Notice title="Couldn’t load jobs">
             The job list couldn’t be downloaded.{' '}
-            <button onClick={onRetry} className="font-medium text-custom-orange-ink hover:underline">
+            <button onClick={onRetry} className="font-semibold underline">
               Try again
             </button>
           </Notice>
         )}
-        {state === 'ready' && jobs.length === 0 && (
-          <Notice title="No jobs yet">No listings have been published yet.</Notice>
+        {state === 'ready' && scoped.length === 0 && (
+          <Notice title="Nothing here yet">No {COPY[audience].noun} have been published yet.</Notice>
         )}
-        {state === 'ready' && jobs.length > 0 && filtered.length === 0 && (
-          <Notice title="No jobs match these filters">
-            <button onClick={clear} className="font-medium text-custom-orange-ink hover:underline">
+        {state === 'ready' && scoped.length > 0 && filtered.length === 0 && (
+          <Notice title="No roles match these filters">
+            <button onClick={clear} className="font-semibold underline">
               Clear filters
             </button>{' '}
-            to see all {jobs.length} jobs.
+            to see all {nf.format(scoped.length)} {COPY[audience].noun}.
           </Notice>
         )}
 
-        {state === 'ready' && filtered.length > 0 && (
-          <ul className="mt-3 divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
-            {filtered.slice(0, visible).map((job) => (
+        {state === 'ready' && shown.length > 0 && (
+          <ul className="mt-3 divide-y divide-custom-black/15 border-2 border-custom-black bg-white">
+            {shown.map((job) => (
               <li key={job.job_url} className="flex items-start">
                 <a
                   href={job.job_url}
@@ -171,28 +254,29 @@ export default function JobListings() {
                   rel="noopener noreferrer"
                   onClick={() => markClicked(job.job_url, true)}
                   onAuxClick={(e) => e.button === 1 && markClicked(job.job_url, true)}
-                  className="group min-w-0 flex-1 py-4 pl-4 pr-2 transition-colors hover:bg-orange-50/60 focus-visible:bg-orange-50/60"
+                  className="group min-w-0 flex-1 py-4 pl-4 pr-2 transition-colors hover:bg-custom-black/[0.04] focus-visible:bg-custom-black/[0.04]"
                 >
                   <h2
-                    className={`font-semibold group-hover:text-custom-orange-ink ${clicked.has(job.job_url) ? 'text-stone-600' : ''}`}
+                    className={`font-semibold group-hover:underline ${clicked.has(job.job_url) ? 'text-stone-600' : ''}`}
                   >
                     {job.title}
                     {clicked.has(job.job_url) && (
-                      <span className="ml-2 rounded bg-stone-100 px-1.5 py-0.5 align-middle text-xs font-medium text-stone-600">
+                      <span className="ml-2 rounded-sm bg-stone-100 px-1.5 py-0.5 align-middle text-xs font-medium text-stone-700">
                         Viewed
                       </span>
                     )}
                     <span className="sr-only"> (opens in a new tab)</span>
                   </h2>
-                  <p className="text-stone-600">{[job.company, job.location].filter(Boolean).join(' · ')}</p>
+                  <p className="text-stone-700">{[job.company, job.location].filter(Boolean).join(' · ')}</p>
                   <JobDetails job={job} />
                 </a>
                 <button
                   onClick={() => markApplied(job.job_url, !applied.has(job.job_url))}
-                  className={`mr-3 mt-4 inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
+                  aria-pressed={applied.has(job.job_url)}
+                  className={`mr-3 mt-4 inline-flex shrink-0 items-center gap-1 rounded-sm border-2 px-3 py-1 text-sm font-semibold transition-colors ${
                     applied.has(job.job_url)
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                      : 'border-stone-300 text-stone-700 hover:border-stone-400 hover:bg-stone-50'
+                      ? 'border-custom-black bg-custom-black text-white hover:bg-black'
+                      : 'border-custom-black bg-paper text-custom-black hover:bg-custom-black/[0.06]'
                   }`}
                 >
                   {applied.has(job.job_url) ? (
@@ -215,24 +299,119 @@ export default function JobListings() {
             ))}
           </ul>
         )}
-
-        {state === 'ready' && visible < filtered.length && (
-          <div className="mt-6 flex justify-center">
-            <button
-              onClick={() => setVisible((v) => v + PAGE)}
-              className="rounded-full bg-custom-black px-6 py-2.5 font-medium text-white transition-colors hover:bg-black"
-            >
-              Show more ({filtered.length - visible} left)
-            </button>
-          </div>
-        )}
       </main>
+
+      {state === 'ready' && pages > 1 && <Pager page={current} pages={pages} onPage={goTo} />}
     </div>
   );
 }
 
+// Persistent page boxes. Wide screens: a vertical column of numbered boxes pinned to the window's right edge,
+// beside the list, with previous/next at its ends. Narrow screens: the same boxes in a row on a bar fixed to the
+// bottom edge (a side column would cover the cards). Drawn like the plan: 2px ink walls that share edges, the
+// current page in the orange tag fill, no shadow.
+function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (n: number) => void }) {
+  return (
+    <nav aria-label="Pages">
+      <ol className="fixed right-4 top-1/2 z-10 hidden -translate-y-1/2 flex-col xl:flex">
+        <li>
+          <Step dir="prev" disabled={page <= 1} onClick={() => onPage(page - 1)} />
+        </li>
+        <PageBoxes page={page} pages={pages} onPage={onPage} slots={11} vertical />
+        <li className="-mt-[2px]">
+          <Step dir="next" disabled={page >= pages} onClick={() => onPage(page + 1)} />
+        </li>
+      </ol>
+      <div className="fixed inset-x-0 bottom-0 z-10 border-t-2 border-custom-black bg-paper xl:hidden">
+        <ol className="mx-auto flex max-w-6xl items-center justify-center px-4 py-2 md:px-8">
+          <li>
+            <Step dir="prev" disabled={page <= 1} onClick={() => onPage(page - 1)} />
+          </li>
+          <PageBoxes page={page} pages={pages} onPage={onPage} slots={5} />
+          <li className="-ml-[2px]">
+            <Step dir="next" disabled={page >= pages} onClick={() => onPage(page + 1)} />
+          </li>
+        </ol>
+      </div>
+    </nav>
+  );
+}
+
+const box =
+  'grid h-10 w-10 xl:h-9 place-items-center rounded-none border-2 border-custom-black text-sm font-semibold tabular-nums transition-colors';
+
+type PageBoxesProps = { page: number; pages: number; onPage: (n: number) => void; slots: number; vertical?: boolean };
+
+function PageBoxes({ page, pages, onPage, slots, vertical }: PageBoxesProps) {
+  const join = vertical ? '-mt-[2px]' : '-ml-[2px]'; // neighbours share one 2px wall
+  return (
+    <>
+      {pageWindow(page, pages, slots).map((p, i) =>
+        p === 'gap' ? (
+          <li key={`gap-${i}`} aria-hidden="true" className={`${join} ${box} bg-paper text-stone-600`}>
+            <span className={`flex gap-[3px] ${vertical ? 'flex-col' : ''}`}>
+              {[0, 1, 2].map((d) => (
+                <span key={d} className="h-[3px] w-[3px] bg-current" />
+              ))}
+            </span>
+          </li>
+        ) : (
+          <li key={p} className={join}>
+            <button
+              type="button"
+              onClick={() => onPage(p)}
+              aria-label={`Page ${p}`}
+              aria-current={p === page ? 'page' : undefined}
+              className={`${box} ${
+                p === page
+                  ? 'bg-custom-orange text-custom-black'
+                  : 'bg-paper text-custom-black hover:bg-custom-black hover:text-white'
+              }`}
+            >
+              {p}
+            </button>
+          </li>
+        ),
+      )}
+    </>
+  );
+}
+
+function Step({ dir, disabled, onClick }: { dir: 'prev' | 'next'; disabled: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={dir === 'prev' ? 'Previous page' : 'Next page'}
+      title={dir === 'prev' ? 'Previous page (←)' : 'Next page (→)'}
+      className={`${box} bg-custom-black text-white hover:bg-black disabled:cursor-not-allowed disabled:bg-paper disabled:text-stone-400`}
+    >
+      <Chevron dir={dir} />
+    </button>
+  );
+}
+
+function Chevron({ dir }: { dir: 'prev' | 'next' }) {
+  // Up/down on the vertical column reads as previous/next; the bar turns the same icon sideways.
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="currentColor"
+      aria-hidden="true"
+      className={`h-5 w-5 ${dir === 'prev' ? '-rotate-90 xl:rotate-0' : 'rotate-90 xl:rotate-180'}`}
+    >
+      <path
+        fillRule="evenodd"
+        d="M14.77 12.79a.75.75 0 0 1-1.06-.02L10 8.83l-3.71 3.94a.75.75 0 1 1-1.08-1.04l4.25-4.5a.75.75 0 0 1 1.08 0l4.25 4.5a.75.75 0 0 1-.02 1.06Z"
+        clipRule="evenodd"
+      />
+    </svg>
+  );
+}
+
 const fieldClass =
-  'w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-custom-black placeholder:text-stone-600 focus:border-custom-orange-ink focus:outline-none focus:ring-2 focus:ring-custom-orange/40';
+  'w-full rounded-sm border-2 border-custom-black bg-paper px-3 py-2 text-custom-black placeholder:text-stone-600 focus:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-custom-black';
 
 type SelectProps = {
   label: string;
@@ -242,11 +421,16 @@ type SelectProps = {
   options: [string, string][];
 };
 
+// A set filter reads as set: its field takes the orange tag fill, so the active filters show at a glance.
 function Select({ label, value, onChange, all, options }: SelectProps) {
   return (
     <label className="block">
       <span className="sr-only">{label}</span>
-      <select value={value} onChange={onChange} className={fieldClass}>
+      <select
+        value={value}
+        onChange={onChange}
+        className={`${fieldClass} ${value ? 'bg-custom-orange font-semibold' : ''}`}
+      >
         <option value="">{all}</option>
         {options.map(([v, text]) => (
           <option key={v} value={v}>
@@ -258,50 +442,16 @@ function Select({ label, value, onChange, all, options }: SelectProps) {
   );
 }
 
-type ToggleProps = { active: boolean; tone: 'emerald' | 'amber'; onClick: () => void; children: React.ReactNode };
-
-// A filter that reads as a state, not a control: the chip itself is the verdict it filters on.
-function Toggle({ active, tone, onClick, children }: ToggleProps) {
-  const on = {
-    emerald: 'bg-emerald-50 text-emerald-900 ring-emerald-300',
-    amber: 'bg-amber-50 text-amber-900 ring-amber-300',
-  }[tone];
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium ring-1 ring-inset transition-colors ${
-        active ? on : 'bg-white text-stone-600 ring-stone-300 hover:bg-stone-50 hover:text-stone-900'
-      }`}
-    >
-      <svg
-        viewBox="0 0 20 20"
-        fill="currentColor"
-        aria-hidden="true"
-        className={`h-3.5 w-3.5 ${active ? '' : 'opacity-0'}`}
-      >
-        <path
-          fillRule="evenodd"
-          d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.58l7.3-7.3a1 1 0 0 1 1.4 0Z"
-          clipRule="evenodd"
-        />
-      </svg>
-      {children}
-    </button>
-  );
-}
-
 function Notice({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
-    <div className="mt-3 rounded-xl border border-stone-200 bg-white px-6 py-10 text-center text-stone-600">
+    <div className="mt-3 border-2 border-custom-black bg-white px-6 py-10 text-center text-stone-700">
       {title && <p className="mb-1 font-semibold text-custom-black">{title}</p>}
       <p>{children}</p>
     </div>
   );
 }
 
-const chip = 'rounded-md px-2 py-0.5 text-xs font-medium';
+const chip = 'rounded-sm px-2 py-0.5 text-xs font-medium';
 
 // Facts first (kind, mode, pay, term), then the stack, then eligibility notes that can rule a job out.
 function JobDetails({ job }: { job: Job }) {

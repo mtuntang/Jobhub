@@ -7,7 +7,9 @@ import {
   EMPTY_FILTERS,
   filterJobs,
   filtersFromSearch,
+  forAudience,
   OTHER_HALL,
+  pageWindow,
   parseFilters,
   parseJobs,
   provinceOf,
@@ -59,18 +61,43 @@ test('type filter groups co-op/internship and part-time/contract', () => {
   assert.deepEqual(urls('other'), ['3', '4']);
 });
 
-test('masters and coop narrow to the second-layer answers', () => {
+test('degree, co-op program and work mode narrow to the read answers', () => {
   const jobs = [
-    job({ job_url: '1', elig: 'open', coop: 'yes' }),
-    job({ job_url: '2', elig: 'open', coop: 'no' }),
-    job({ job_url: '3', elig: 'no', coop: 'yes' }),
-    job({ job_url: '4' }),
+    job({ job_url: '1', level: 'masters', elig: 'open', coop: 'yes', mode: 'Remote' }),
+    job({ job_url: '2', level: 'masters', elig: 'open', coop: 'no' }),
+    job({ job_url: '3', level: 'undergrad', elig: 'no', coop: 'yes' }),
+    job({ job_url: '4', reqs: ['Undergrad only'] }), // Jev unsure: the rule tag counts
+    job({ job_url: '5', level: 'phd', elig: 'no' }),
   ];
   const urls = (f: Partial<typeof EMPTY_FILTERS>) =>
     filterJobs(jobs, { ...EMPTY_FILTERS, ...f }, now).map((j) => j.job_url);
-  assert.deepEqual(urls({ masters: '1' }), ['1', '2']);
-  assert.deepEqual(urls({ coop: '1' }), ['1', '3']);
-  assert.deepEqual(urls({ masters: '1', coop: '1' }), ['1']);
+  assert.deepEqual(urls({ degree: 'masters' }), ['1', '2']);
+  assert.deepEqual(urls({ degree: 'undergrad' }), ['3', '4']);
+  assert.deepEqual(urls({ degree: 'phd' }), ['5']);
+  assert.deepEqual(urls({ coop: 'yes' }), ['1', '3']);
+  assert.deepEqual(urls({ coop: 'no' }), ['2']);
+  assert.deepEqual(urls({ degree: 'masters', coop: 'no' }), ['2']);
+  assert.deepEqual(urls({ mode: 'Remote' }), ['1']);
+});
+
+test('forAudience splits full-time roles from everything else', () => {
+  const jobs = [job({ job_url: 'a', kind: 'Full-time' }), job({ job_url: 'b', kind: 'Co-op' }), job({ job_url: 'c' })];
+  assert.deepEqual(
+    forAudience(jobs, 'fulltime').map((j) => j.job_url),
+    ['a'],
+  );
+  assert.deepEqual(
+    forAudience(jobs, 'students').map((j) => j.job_url),
+    ['b', 'c'],
+  );
+});
+
+test('saved filters from before the degree and co-op selects carry over', () => {
+  assert.deepEqual(parseFilters(JSON.stringify({ masters: '1', coop: '1' })), {
+    ...EMPTY_FILTERS,
+    degree: 'masters',
+    coop: 'yes',
+  });
 });
 
 test('parseFilters keeps only values the current options offer', () => {
@@ -79,7 +106,7 @@ test('parseFilters keeps only values the current options offer', () => {
   assert.deepEqual(parseFilters('[1,2]'), EMPTY_FILTERS);
   assert.deepEqual(
     parseFilters(JSON.stringify({ q: 'python', type: 'student', province: 'BC', role: 'Data', days: '3' })),
-    { q: 'python', type: 'student', province: 'BC', role: 'Data', days: '3', masters: '', coop: '' },
+    { ...EMPTY_FILTERS, q: 'python', type: 'student', province: 'BC', role: 'Data', days: '3' },
   );
   // '30' was a date option before jobs were pruned to a week; 'XX' was never a province
   assert.deepEqual(parseFilters(JSON.stringify({ days: '30', province: 'XX', type: 1, extra: 'x' })), EMPTY_FILTERS);
@@ -172,7 +199,11 @@ test('the corridor is a role filter of its own', () => {
 test('filtersFromSearch reads link filters and ignores a plain visit', () => {
   assert.equal(filtersFromSearch(''), null);
   assert.equal(filtersFromSearch('?utm=x'), null);
-  assert.deepEqual(filtersFromSearch('?role=Data&masters=1'), { ...EMPTY_FILTERS, role: 'Data', masters: '1' });
+  assert.deepEqual(filtersFromSearch('?role=Data&degree=masters'), {
+    ...EMPTY_FILTERS,
+    role: 'Data',
+    degree: 'masters',
+  });
   assert.deepEqual(filtersFromSearch('?role=Nope&q=rust'), { ...EMPTY_FILTERS, q: 'rust' }); // unknown role dropped
 });
 
@@ -183,4 +214,13 @@ test('degreeVerdict shows one degree level, Jev first', () => {
   assert.equal(degreeVerdict(job({ level: 'unstated', elig: 'unclear' })), null);
   assert.deepEqual(degreeVerdict(job({ elig: 'no' })), { text: 'Not for Master’s', tone: 'closed' }); // older rows
   assert.equal(degreeVerdict(job({})), null);
+});
+
+test('pageWindow keeps a fixed-size block that slides with the current page', () => {
+  assert.deepEqual(pageWindow(3, 7), [1, 2, 3, 4, 5, 6, 7]); // few pages: all of them
+  assert.deepEqual(pageWindow(1, 50), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 'gap', 50]);
+  assert.deepEqual(pageWindow(25, 50), [1, 'gap', 21, 22, 23, 24, 25, 26, 27, 28, 29, 'gap', 50]);
+  assert.deepEqual(pageWindow(50, 50), [1, 'gap', 41, 42, 43, 44, 45, 46, 47, 48, 49, 50]);
+  assert.deepEqual(pageWindow(6, 50, 5), [1, 'gap', 5, 6, 7, 'gap', 50]);
+  assert.deepEqual(pageWindow(3, 50, 5), [1, 2, 3, 4, 'gap', 50]); // a gap never hides just one page
 });

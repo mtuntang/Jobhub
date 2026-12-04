@@ -29,16 +29,52 @@ export type LoadState = 'loading' | 'ready' | 'error';
 export type Kind = 'Co-op' | 'Internship' | 'Full-time' | 'Part-time' | 'Contract';
 export const STUDENT_KINDS: Kind[] = ['Co-op', 'Internship'];
 
+// The site's two halves: student roles (everything that isn't full-time) and full-time roles.
+export type Audience = 'students' | 'fulltime';
+export const AUDIENCES: [Audience, string][] = [
+  ['students', 'Students'],
+  ['fulltime', 'Full-time'],
+];
+export const parseAudience = (raw: string | null): Audience => (raw === 'fulltime' ? 'fulltime' : 'students');
+export function forAudience(jobs: Job[], audience: Audience): Job[] {
+  return jobs.filter((j) => (j.kind === 'Full-time') === (audience === 'fulltime'));
+}
+
 export type Filters = {
   q: string;
-  type: string;
+  type: string; // students only
   province: string;
   role: string;
   days: string;
-  masters: string; // '1' = only postings a Master's student may apply to
-  coop: string; // '1' = only postings that require a school co-op program
+  mode: string; // Remote / Hybrid / On-site
+  degree: string; // students only: masters / undergrad / phd
+  coop: string; // students only: 'no' = no co-op program needed, 'yes' = co-op program required
 };
-export const EMPTY_FILTERS: Filters = { q: '', type: '', province: '', role: '', days: '', masters: '', coop: '' };
+export const EMPTY_FILTERS: Filters = {
+  q: '',
+  type: '',
+  province: '',
+  role: '',
+  days: '',
+  mode: '',
+  degree: '',
+  coop: '',
+};
+
+export const MODES: [string, string][] = [
+  ['Remote', 'Remote'],
+  ['Hybrid', 'Hybrid'],
+  ['On-site', 'On-site'],
+];
+export const DEGREES: [string, string][] = [
+  ['masters', 'Master’s welcome'],
+  ['undergrad', 'Undergrad only'],
+  ['phd', 'PhD only'],
+];
+export const COOP_OPTIONS: [string, string][] = [
+  ['no', 'No co-op program needed'],
+  ['yes', 'Co-op program required'],
+];
 
 // The one degree verdict a card shows: Jev's level when it was sure, else nothing (the rules' tag, if any,
 // stays under Requires). Rows from before `level` existed fall back to `elig`.
@@ -214,11 +250,11 @@ export function summarize(jobs: Job[], now = new Date()): Summary {
   };
 }
 
+// Student half only: full-time roles have their own half of the site.
 export const TYPES: [string, string][] = [
   ['student', 'Co-op & internship'],
   ['Co-op', 'Co-op only'],
   ['Internship', 'Internship only'],
-  ['Full-time', 'Full-time'],
   ['other', 'Part-time & contract'],
 ];
 
@@ -226,6 +262,15 @@ function matchesType(kind: Kind | null | undefined, type: string): boolean {
   if (type === 'student') return STUDENT_KINDS.includes(kind as Kind);
   if (type === 'other') return kind === 'Part-time' || kind === 'Contract';
   return kind === type;
+}
+
+// Jev's level first; the rules' tag counts where Jev wasn't sure (the scraper drops it when Jev was).
+function matchesDegree(job: Job, degree: string): boolean {
+  const tags = job.reqs ?? [];
+  if (degree === 'masters') return job.elig === 'open' || tags.includes("Grad students only (Master's/PhD)");
+  if (degree === 'undergrad') return job.level === 'undergrad' || tags.includes('Undergrad only');
+  if (degree === 'phd') return job.level === 'phd';
+  return true;
 }
 
 // The scraper keeps one week of postings (MAX_AGE_DAYS), so "past week" would be everything.
@@ -256,8 +301,13 @@ export function parseFilters(raw: string | null): Filters {
       'days',
       DATE_RANGES.map(([v]) => v),
     ),
-    masters: pick('masters', ['1']),
-    coop: pick('coop', ['1']),
+    mode: pick(
+      'mode',
+      MODES.map(([v]) => v),
+    ),
+    // Saved before the degree and co-op selects existed: masters '1' / coop '1' carry over.
+    degree: saved.masters === '1' ? 'masters' : pick('degree', ['masters', 'undergrad', 'phd']),
+    coop: saved.coop === '1' ? 'yes' : pick('coop', ['no', 'yes']),
   };
 }
 
@@ -268,6 +318,24 @@ export function filtersFromSearch(search: string): Filters | null {
   const keys = Object.keys(EMPTY_FILTERS).filter((k) => params.has(k));
   if (!keys.length) return null;
   return parseFilters(JSON.stringify(Object.fromEntries(keys.map((k) => [k, params.get(k)]))));
+}
+
+// The page boxes to show: `slots` numbered pages (every page when there are no more than that), always the
+// first and last, and a run around the current page that slides at the ends so the block keeps its size.
+// A gap marks skipped pages; it never stands in for a single page (that page is shown instead).
+export function pageWindow(current: number, total: number, slots = 11): (number | 'gap')[] {
+  if (total <= slots) return Array.from({ length: total }, (_, i) => i + 1);
+  const inner = Math.max(1, slots - 2);
+  const start = Math.max(2, Math.min(current - Math.floor(inner / 2), total - inner));
+  const end = start + inner - 1;
+  const out: (number | 'gap')[] = [1];
+  if (start === 3) out.push(2);
+  else if (start > 3) out.push('gap');
+  for (let p = start; p <= end; p++) out.push(p);
+  if (end === total - 2) out.push(total - 1);
+  else if (end < total - 2) out.push('gap');
+  out.push(total);
+  return out;
 }
 
 // Calendar-day diff in local time. `new Date('YYYY-MM-DD')` parses as UTC and lands a day early west of Greenwich.
@@ -300,8 +368,10 @@ export function filterJobs(jobs: Job[], f: Filters, now = new Date()): Job[] {
         .toLowerCase();
       if (!terms.every((t) => hay.includes(t))) return false;
     }
-    if (f.masters === '1' && job.elig !== 'open') return false;
-    if (f.coop === '1' && job.coop !== 'yes') return false;
+    if (f.degree && !matchesDegree(job, f.degree)) return false;
+    if (f.coop === 'yes' && !(job.coop === 'yes' || job.reqs?.includes('School co-op program required'))) return false;
+    if (f.coop === 'no' && job.coop !== 'no') return false;
+    if (f.mode && job.mode !== f.mode) return false;
     if (f.type && !matchesType(job.kind, f.type)) return false;
     if (f.province && provinceOf(job.location) !== f.province) return false;
     if (role && !role.test(job.title ?? '')) return false;

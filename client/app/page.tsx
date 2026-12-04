@@ -7,29 +7,42 @@ import SiteHeader from './site-header';
 import {
   balanceRows,
   degreeVerdict,
+  forAudience,
   OTHER_HALL,
   PER_BOOTH,
   roleOf,
   shortDate,
   STUDENT_KINDS,
   summarize,
+  type Audience,
   type Hall,
   type Job,
   type Kind,
 } from '@/lib/jobs';
+import { useAudience } from '@/lib/audience';
 import { useStoredSet } from '@/lib/storage';
 import { useJobs } from '@/lib/use-jobs';
 
 const HALL_CODES = 'ABCDEFGHJK';
-// Rooms get letters in plan order; the catch-all corridor gets none.
+// Rooms get letters in reading order of the wide plan (two balanced rows); the catch-all corridor gets none.
 const hallCodes = (halls: Hall[]) =>
-  Object.fromEntries(halls.filter((h) => h.role !== OTHER_HALL).map((h, i) => [h.role, HALL_CODES[i] ?? '·']));
+  Object.fromEntries(
+    balanceRows(
+      halls.filter((h) => h.role !== OTHER_HALL),
+      2,
+    )
+      .flat()
+      .map((h, i) => [h.role, HALL_CODES[i] ?? '·']),
+  );
 const INK = ['opacity-25', 'opacity-60', 'opacity-100'] as const; // older, this week, last 2 days
 const nf = new Intl.NumberFormat('en-CA');
 
 export default function HomePage() {
-  const { jobs, state, reload } = useJobs();
+  const { jobs: all, state, reload } = useJobs();
+  const [audience, setAudience] = useAudience();
+  const jobs = useMemo(() => forAudience(all, audience), [all, audience]); // the half of the site that's showing
   const summary = useMemo(() => summarize(jobs), [jobs]);
+  const updated = useMemo(() => summarize(all).updated, [all]);
   const ready = state === 'ready' && jobs.length > 0;
   // Sections below the plan exist only once jobs.json is in, so a link to /#exhibitors scrolls when they arrive.
   useEffect(() => {
@@ -39,12 +52,12 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen">
-      <SiteHeader current="plan" updated={summary.updated} />
+      <SiteHeader current="plan" updated={updated} audience={audience} onAudience={setAudience} />
       <main>
-        <Panel jobs={jobs} state={state} reload={reload} summary={summary} codes={codes} />
+        <Panel jobs={jobs} state={state} reload={reload} summary={summary} codes={codes} audience={audience} />
         {ready && (
           <>
-            <Newest jobs={jobs} codes={codes} />
+            <Newest jobs={jobs} codes={codes} audience={audience} />
             <HowRead jobs={jobs} />
             <Exhibitors employers={summary.employers} />
           </>
@@ -61,10 +74,12 @@ type PanelProps = {
   reload: () => void;
   summary: ReturnType<typeof summarize>;
   codes: Record<string, string>;
+  audience: Audience;
 };
 
 // The "you are here" panel: signage, the entrance (search), and the floor plan of halls.
-function Panel({ jobs, state, reload, summary, codes }: PanelProps) {
+function Panel({ jobs, state, reload, summary, codes, audience }: PanelProps) {
+  const students = audience === 'students';
   const rooms = summary.halls.filter((h) => h.role !== OTHER_HALL);
   const corridor = summary.halls.find((h) => h.role === OTHER_HALL);
   const router = useRouter();
@@ -82,15 +97,21 @@ function Panel({ jobs, state, reload, summary, codes }: PanelProps) {
           id="plan-title"
           className="font-signage max-w-4xl text-balance text-[2.15rem] leading-[1.02] sm:text-5xl lg:text-[3.9rem]"
         >
-          Co-op and internship postings, already read.
+          {students ? 'Co-op and internship postings, already read.' : 'Full-time roles across Canada, already read.'}
         </h1>
         <p className="mt-4 max-w-2xl text-pretty text-base leading-relaxed text-custom-black/90 sm:text-lg">
           {state === 'ready' ? (
             <>
-              <strong className="tabular-nums">{total}</strong> Canadian postings from{' '}
+              <strong className="tabular-nums">{total}</strong> {students ? 'student' : 'full-time'} postings from{' '}
               <strong className="tabular-nums">{nf.format(summary.employers.length)}</strong> employers, each tagged
-              with term, pay, stack and requirements.{' '}
-              <strong className="tabular-nums">{nf.format(summary.masters)}</strong> say a Master’s student may apply.
+              with {students ? 'term, pay, stack and requirements' : 'pay, work mode, stack and requirements'}.
+              {students && (
+                <>
+                  {' '}
+                  <strong className="tabular-nums">{nf.format(summary.masters)}</strong> say a Master’s student may
+                  apply.
+                </>
+              )}
             </>
           ) : (
             'Canadian tech postings from the big job boards and employers’ own career pages, each tagged with term, pay, stack and requirements.'
@@ -193,7 +214,9 @@ function HallRoom({ hall, code, offset }: HallRoomProps) {
             {code}
           </span>
           <span className="min-w-0">
-            <span className="block font-semibold leading-tight group-hover:underline">{hall.role}</span>
+            <span className="block font-semibold leading-tight group-hover:underline">
+              {hall.role.replace(' / ', '\u00a0/ ') /* the slash stays with the word before it */}
+            </span>
             <span className="text-sm tabular-nums">{nf.format(hall.count)} postings</span>
           </span>
         </span>
@@ -255,16 +278,20 @@ function PlanMessage({ children }: { children: React.ReactNode }) {
 }
 
 // The newest student postings, set like the fair booklet's directory pages.
-function Newest({ jobs, codes }: { jobs: Job[]; codes: Record<string, string> }) {
+function Newest({ jobs, codes, audience }: { jobs: Job[]; codes: Record<string, string>; audience: Audience }) {
   const [clicked, markClicked] = useStoredSet('jobhub:clicked');
-  const rows = jobs.filter((j) => STUDENT_KINDS.includes(j.kind as Kind) && roleOf(j.title) !== OTHER_HALL).slice(0, 8);
+  const rows = jobs
+    .filter(
+      (j) => (audience === 'fulltime' || STUDENT_KINDS.includes(j.kind as Kind)) && roleOf(j.title) !== OTHER_HALL,
+    )
+    .slice(0, 8);
   if (!rows.length) return null;
   const date = shortDate(rows[0].date_posted);
   return (
     <section aria-labelledby="newest-title" className="mx-auto max-w-6xl px-4 py-14 md:px-8 md:py-20">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b-2 border-custom-black pb-3">
         <h2 id="newest-title" className="font-signage text-2xl sm:text-3xl">
-          Newest co-op and internship postings
+          {audience === 'fulltime' ? 'Newest full-time roles' : 'Newest co-op and internship postings'}
         </h2>
         {date && <p className="text-sm text-stone-600">Latest posted {date}</p>}
       </div>

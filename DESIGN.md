@@ -158,7 +158,7 @@ JobHub is set as the wayfinding of a career fair: the venue's "you are here" pan
 
 Density follows the printed fair booklet: rows of exhibitors, agate billing of every employer, counts set in tabular figures. Data is the decoration. Booths on the plan are a real unit (one square is ten postings) and their ink is a real reading (freshness), so the most graphic element on the page is also a chart. One family, Archivo, speaks in two voices: stretched and heavy for signage, normal width for everything you read.
 
-The directory at `/jobs/` shares the header, ground and signage type, but its list, fields and chips still carry pre-world styling (soft 12px cards, pill toggles, an orange focus glow). Those are not the system; new work on that surface should move toward the walls, tags and radii recorded here.
+The directory at `/jobs/` now uses the system's walls, tags and focus outline for its filters, list frame, notices and buttons. Its job-detail chips (kind, facts, requirements) still use their earlier light tints; move them toward ink-outline tags when that surface is next touched.
 
 **Key Characteristics:**
 - Orange as a field, never a sliver: the plan panel and the active nav tag.
@@ -229,7 +229,7 @@ The floor plan is a flex-wrap of rooms. Each room's flex-grow is its posting cou
 
 The system is flat: there are no shadows anywhere. Depth is a printed plan's depth, made from walls and grounds. Regions separate by a change of ground (paper, then orange, then white) and by 2px ink rules; rooms separate by shared walls. Hover deepens a surface with a faint ink wash (6–7% ink) rather than lifting it.
 
-**The Printed Plan Rule.** Nothing casts a shadow, blurs, or floats. If something needs to stand apart, draw a wall around it or change its ground.
+**The Printed Plan Rule.** Nothing casts a shadow, blurs, or floats. If something needs to stand apart, draw a wall around it or change its ground. The one sanctioned exception is the directory's page controls, which the owner asked to be persistent: they are fixed to the window edge but still drawn flat, walled and shadowless (see Page Column).
 
 ## Shapes
 
@@ -253,7 +253,25 @@ The venue signpost, shared by the plan and the directory.
 - **Style:** paper bar, 56px tall, 2px ink base rule. Logo left, then links in Label type (600, 0.875rem) with 4px × 8px padding and a 2px corner.
 - **Active:** the page you are on keeps an orange tag (signage-orange fill, ink text) and `aria-current="page"`.
 - **Hover:** a 6% ink wash.
-- **Mobile:** "Exhibitors" hides below 640px; the "Updated" date sits at the far right from 768px, in muted ink.
+- **Mobile:** "Exhibitors" hides below 768px; the "Updated" date shows from 1024px, in muted ink. Below 640px the bar wraps and the audience toggle takes its own full-width row.
+
+### Audience Toggle
+Splits the whole site into Students (every role that isn't full-time) and Full-time: the plan, the newest postings and the directory all follow it, and each half keeps its own saved filters.
+- **Style:** two segments in one 2px ink wall with a 2px corner, Label type; the segments share a 2px ink divider.
+- **Active:** the chosen half takes the orange tag fill (`aria-pressed`); the other is paper with a 6% ink hover wash.
+- **Placement:** the right end of the navigation bar.
+
+### Page Column
+The directory's pagination: numbered boxes stacked vertically, pinned to the window's right edge from 1280px.
+- **Boxes:** 40px wide, 36px tall, hard squares (0 radius), 2px ink walls shared between neighbours, tabular Label type. Eleven numbered slots: the first and last page always, and a run around the current page that slides at the ends so the column keeps its height. A gap box (three drawn 3px ink dots, stacked) marks skipped pages and never hides a single page.
+- **Current page:** orange tag fill, ink text, `aria-current="page"`. Others: paper, inverting to ink with white text on hover.
+- **Ends:** an ink step box above (previous) and below (next) with a drawn chevron; disabled ends turn paper with muted chevrons.
+- **Below 1280px:** the same boxes run horizontally (five slots) in a bar fixed to the bottom edge, paper with a 2px ink top wall. A side column there would cover the cards.
+- **Keys:** the left and right arrow keys turn pages unless focus is in a field.
+
+### Directory Filters
+- **Fields:** paper, 2px ink wall, 2px corner, white on focus, the global ink focus outline. A select with a value set takes the orange tag fill and weight 600, so active filters read at a glance.
+- **Students:** search, job type, province, role, date posted, work mode, degree level (Master's welcome / Undergrad only / PhD only), co-op program (not needed / required). **Full-time:** search, province, role, date posted, work mode (the eligibility layer doesn't read full-time roles).
 
 ### Search Entrance
 The first band inside the plan box, closed by a 2px ink wall: the "You are here" mark (ink dot with halo, Label type), a paper-filled input with a 2px ink border and 2px corner (10px × 12px padding, muted-ink placeholder, white fill on focus, orange-ink caret), and the primary button. Stacks vertically on phones.
