@@ -1,7 +1,7 @@
 import json
 import os
 import sys
-from datetime import date
+from datetime import date, datetime
 
 import boto3
 import pandas as pd
@@ -20,7 +20,21 @@ def env_list(name: str, default: str = "") -> list[str]:
     return [v.strip() for v in os.getenv(name, default).split(",") if v.strip()]
 
 
-SEARCH_TERMS = env_list("SEARCH_TERMS", "Software Engineer Co-op")
+def expand_terms(terms: list[str]) -> list[str]:
+    """'{year}' becomes this year and next, so seasonal terms don't go stale in January.
+
+    Big employers title student roles "Summer 2027 Internship", not "X Co-op", and those are the terms
+    that surface them on Indeed and Glassdoor.
+    """
+    year = datetime.now().year
+    out = []
+    for t in terms:
+        out += [t.replace("{year}", str(y)) for y in (year, year + 1)] if "{year}" in t else [t]
+    return list(dict.fromkeys(out))
+
+
+# {year} expands to this year and next (see expand_terms), which is how the big employers title student roles.
+SEARCH_TERMS = expand_terms(env_list("SEARCH_TERMS", "Software Engineer Co-op"))
 # LinkedIn needs PROXIES (429 without them); ZipRecruiter is US-only.
 SITE_NAMES = env_list("SITE_NAMES", "indeed,glassdoor")
 LOCATION = os.getenv("LOCATION", "Canada")
