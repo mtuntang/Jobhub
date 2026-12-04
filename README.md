@@ -58,10 +58,10 @@ yarn format                   # prettier
 3. **Deploy the site**:
    ```bash
    cd client && yarn build
-   aws s3 sync out s3://<bucket> --delete --exclude "data/*"
+   aws s3 sync out s3://<bucket> --delete --exclude "data/*" --exclude "private/*"
    ```
-   The `--exclude` matters: without it `--delete` removes the scraper's `jobs.json`. Give `_next/static/*` a long cache (the file names change each build) and `index.html` a short one.
-4. **Scraper schedule**: an EventBridge schedule running `scraper/Dockerfile` as an ECS Fargate task (or a GitHub Actions cron, free for public repos). Env vars come from `scraper/.env.example`. IAM: `s3:GetObject` and `s3:PutObject` on `arn:aws:s3:::<bucket>/data/jobs.json`. Don't let runs overlap: an overlapping run fails its upload instead of losing data, but it wastes the scrape.
+   The `--exclude`s matter: without them `--delete` removes the scraper's `jobs.json` and its stored descriptions. Give `_next/static/*` a long cache (the file names change each build) and `index.html` a short one.
+4. **Scraper schedule**: an EventBridge schedule running `scraper/Dockerfile` as an ECS Fargate task (or a GitHub Actions cron, free for public repos). Env vars come from `scraper/.env.example`. IAM: `s3:GetObject` and `s3:PutObject` on `arn:aws:s3:::<bucket>/data/jobs.json` and on the descriptions file (`private/descriptions.json.gz` by default: job descriptions, gzipped, never published, so a posting can be labelled in a later run that doesn't scrape it again). CloudFront can read the whole bucket, so keep that file out of reach: scope the OAC bucket policy to everything except `private/*`, or set `DESCRIPTIONS_BUCKET` to a second private bucket. Don't let runs overlap: an overlapping run fails its upload instead of losing data, but it wastes the scrape.
 5. **Interval**: every 6 hours is a sensible floor. `MAX_AGE_DAYS` (default 7) controls the prune. Optionally set `HOURS_OLD` to about twice the interval so each run only fetches new postings, and keep `CACHE_SECONDS` (Cache-Control on `jobs.json`, default 300) below it.
 
 `NEXT_PUBLIC_API_URL` is only needed if `jobs.json` lives on a different origin. It defaults to `/data/jobs.json`.

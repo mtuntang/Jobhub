@@ -175,8 +175,25 @@ def _ask(state: str, key: str, model: str | None = None, endpoint: str = TYPESAF
     return {**answer["probabilities"], "coop_required": (answers.get("coop") or {}).get("noul")}
 
 
+ANSWERS = ("elig", "elig_p", "coop", "coop_p")
+
+
+def previous_answers(rows: list[dict]) -> dict:
+    """job_url -> the answers a previous run stored, for every row that was asked (the cache)."""
+    return {r["job_url"]: {k: r.get(k) for k in ANSWERS} for r in rows if r.get("job_url") and r.get("elig")}
+
+
+def label_rows(rows: list[dict], known: dict, texts: dict[str, str], **kw) -> list[dict]:
+    """add_eligibility over published rows, reading each description from the private store by URL."""
+    df = pd.DataFrame(rows)
+    df["description"] = df["job_url"].map(texts)
+    df = add_eligibility(df, known, **kw).drop(columns="description")
+    return df.astype(object).where(df.notna(), None).to_dict("records")
+
+
 def add_eligibility(df: pd.DataFrame, known: dict, api_key: str | None = None, ask=_ask) -> pd.DataFrame:
-    """Adds `elig` (open / no / unclear) and `elig_p` (the probability behind it) where rules were silent."""
+    """Adds `elig` (open / no / unclear) and `elig_p` (the probability behind it) where rules were silent,
+    plus `coop` / `coop_p`. `known` maps job_url to a previous run's answers (see previous_answers)."""
     df = df.assign(elig=None, elig_p=None, coop=None, coop_p=None)
     if api_key is not None:  # an explicit key (or "" for off) wins over the environment
         conf = (TYPESAFE_API, api_key, os.getenv("JEV_MODEL", "jev-1.14.0")) if api_key else None
@@ -188,11 +205,10 @@ def add_eligibility(df: pd.DataFrame, known: dict, api_key: str | None = None, a
     endpoint, key, model = conf
     min_open, min_excl, min_coop, max_per_run, rpm = settings()
 
-    known = {u: v for u, v in known.items() if v and v[0]}
-    for url, (shared, p) in known.items():  # reuse labels from previous runs (the cache)
-        rows = df.index[df["job_url"] == url]
-        if len(rows):
-            df.loc[rows, ["elig", "elig_p"]] = [shared, p]
+    known = {u: v for u, v in known.items() if v and v.get("elig")}
+    for i in df.index[df["job_url"].isin(known)]:  # reuse answers from previous runs, co-op one included
+        for k in ANSWERS:
+            df.at[i, k] = known[df.at[i, "job_url"]].get(k)
 
     todo = [i for i, row in df.iterrows() if needs_asking(row, known) and excerpt(str(row.get("description") or ""))]
     if not todo:

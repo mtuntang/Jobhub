@@ -1,3 +1,4 @@
+import gzip
 import json
 import os
 import sys
@@ -11,7 +12,7 @@ from jobspy import scrape_jobs
 
 from src.processors.aggregator import merge
 from src.processors.details import enrich
-from src.processors.eligibility import add_eligibility
+from src.processors.eligibility import label_rows, previous_answers
 from src.sources.ats import scrape_companies
 
 load_dotenv()
@@ -52,6 +53,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LOCAL_PATH = os.path.join(HERE, "data", "jobs.json")
 # Company career feeds (Greenhouse/Lever/Ashby/SmartRecruiters); set COMPANIES_FILE= (empty) to skip them.
 COMPANIES_FILE = os.getenv("COMPANIES_FILE", os.path.join(HERE, "companies.json"))
+# Descriptions are kept privately (never in jobs.json) so a posting can be labelled, or re-labelled after a
+# rule fix, in a later run that doesn't scrape it again. Set DESCRIPTIONS_KEY= (empty) to keep none.
+DESCRIPTIONS_KEY = os.getenv("DESCRIPTIONS_KEY", "private/descriptions.json.gz")
+DESCRIPTIONS_BUCKET = os.getenv("DESCRIPTIONS_BUCKET") or S3_BUCKET_NAME
+LOCAL_DESCRIPTIONS = os.path.join(HERE, "data", "descriptions.json.gz")
 
 
 def scrape_term(term: str) -> list[pd.DataFrame]:
@@ -115,6 +121,38 @@ def save(s3, rows: list[dict], etag: str | None) -> None:
     )
 
 
+def load_texts(s3) -> dict[str, str]:
+    """job_url -> description from earlier runs. Missing means first run; any other failure aborts, since
+    saving afterwards would replace the store with this run's texts only."""
+    if not DESCRIPTIONS_KEY:
+        return {}
+    if s3 is None:
+        if not os.path.exists(LOCAL_DESCRIPTIONS):
+            return {}
+        with gzip.open(LOCAL_DESCRIPTIONS, "rt", encoding="utf-8") as f:
+            return json.load(f)
+    try:
+        obj = s3.get_object(Bucket=DESCRIPTIONS_BUCKET, Key=DESCRIPTIONS_KEY)
+    except ClientError as e:
+        if e.response["Error"]["Code"] == "NoSuchKey":
+            return {}
+        raise
+    return json.loads(gzip.decompress(obj["Body"].read()))
+
+
+def save_texts(s3, texts: dict[str, str]) -> None:
+    if not DESCRIPTIONS_KEY:
+        return
+    body = gzip.compress(json.dumps(texts, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    if s3 is None:
+        os.makedirs(os.path.dirname(LOCAL_DESCRIPTIONS), exist_ok=True)
+        with open(LOCAL_DESCRIPTIONS, "wb") as f:
+            f.write(body)
+        return
+    s3.put_object(Bucket=DESCRIPTIONS_BUCKET, Key=DESCRIPTIONS_KEY, Body=body,
+                  ContentType="application/gzip", CacheControl="private, no-store")
+
+
 def main() -> int:
     frames = []
     if COMPANIES_FILE:
@@ -131,23 +169,26 @@ def main() -> int:
 
     s3 = boto3.client("s3") if S3_BUCKET_NAME else None
     old, etag = load(s3)
+    texts = load_texts(s3)
     today = date.today()
-    # Drop exact duplicates before the eligibility layer: merge() throws them away afterwards, and each
-    # call costs money and time (the same posting from two feeds was asked about twice).
     data = enrich(pd.concat(frames, ignore_index=True).drop_duplicates("job_url"), today.isoformat())
-    # Second layer: ask Jev only about student postings the rules couldn't decide (no-op without a key).
-    known = {r.get("job_url"): (r.get("elig"), r.get("elig_p")) for r in old if r.get("elig")}
-    data = add_eligibility(data, known)
+    texts.update({u: d for u, d in zip(data["job_url"], data["description"]) if isinstance(d, str) and d})
     rows = merge(data, old, today, MAX_AGE_DAYS)
     if not rows:
         print("Nothing left after filtering; keeping the published file.")
         return 1
+    # Second layer, after merge so nothing pruned or deduped is paid for: ask Jev about student postings the
+    # rules couldn't decide, this run's and older ones alike, using the stored text (no-op without a key).
+    rows = label_rows(rows, previous_answers(old), texts)
 
     save(s3, rows, etag)
+    kept_texts = {r["job_url"]: texts[r["job_url"]] for r in rows if r["job_url"] in texts}
+    save_texts(s3, kept_texts)  # only what is still listed, so the store doesn't grow forever
     target = f"s3://{S3_BUCKET_NAME}/{JOBS_KEY}" if s3 else LOCAL_PATH
     kept = {r["job_url"] for r in rows}
     dropped = sum(1 for r in old if r.get("job_url") not in kept)  # stale by date, or collapsed into a duplicate
     print(f"Published {len(rows)} jobs (was {len(old)}, dropped {dropped} stale or duplicate) to {target}")
+    print(f"Kept {len(kept_texts)} descriptions privately ({len(rows) - len(kept_texts)} listed jobs have none)")
     return 0
 
 

@@ -7,7 +7,9 @@ import pandas as pd
 os.environ.setdefault("JEV_RPM", "60000")  # settings() reads at call time; tests need no pacing
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from src.processors.eligibility import add_eligibility, coop, excerpt, label, needs_asking  # noqa: E402
+from src.processors.eligibility import (  # noqa: E402
+    add_eligibility, coop, excerpt, label, label_rows, needs_asking, previous_answers,
+)
 
 
 class ExcerptTest(unittest.TestCase):
@@ -41,7 +43,7 @@ class NeedsAskingTest(unittest.TestCase):
     def test_only_undecided_student_postings(self):
         row = {"kind": "Co-op", "job_url": "u1", "reqs": None}
         self.assertTrue(needs_asking(row, {}))
-        self.assertFalse(needs_asking(row, {"u1": ("open", 0.9)}))  # already answered
+        self.assertFalse(needs_asking(row, {"u1": {"elig": "open"}}))  # already answered
         self.assertFalse(needs_asking({**row, "kind": "Full-time"}, {}))  # not a student role
         self.assertFalse(needs_asking({**row, "reqs": ["Undergrad only"]}, {}))  # rules decided it
 
@@ -88,10 +90,30 @@ class ApplyTest(unittest.TestCase):
 
     def test_reuses_previous_answers(self):
         asked = []
-        out = add_eligibility(self.df(), {"a": ("open", 0.9)}, api_key="k",
+        old = [{"job_url": "a", "elig": "open", "elig_p": 0.9, "coop": "yes", "coop_p": 0.96},
+               {"job_url": "z", "elig": None}]  # never asked: not part of the cache
+        known = previous_answers(old)
+        self.assertEqual(list(known), ["a"])
+        out = add_eligibility(self.df(), known, api_key="k",
                               ask=lambda s, k, *rest: asked.append(s) or {"open_to_masters": 0.8})
         self.assertEqual(out.at[0, "elig"], "open")
+        self.assertEqual(out.at[0, "coop"], "yes")  # the co-op answer survives a re-run too
         self.assertEqual(len(asked), 1)  # only "b" was new
+
+    def test_label_rows_reads_text_from_the_store(self):
+        # An older row this run did not scrape: its text comes from the private store, keyed by URL.
+        rows = [{"job_url": "old", "kind": "Co-op", "reqs": None, "stack": ["Python"], "elig": None},
+                {"job_url": "gone", "kind": "Co-op", "reqs": None, "stack": None, "elig": None}]
+        texts = {"old": "Open to Master's students in any program."}
+        asked = []
+        out = label_rows(rows, {}, texts, api_key="k",
+                         ask=lambda s, k, *rest: asked.append(s) or {"open_to_masters": 0.9, "coop_required": 0.1})
+        self.assertEqual(len(asked), 1)  # "gone" has no stored text, so it isn't asked
+        self.assertEqual(out[0]["elig"], "open")
+        self.assertEqual(out[0]["coop"], "no")
+        self.assertEqual(out[0]["stack"], ["Python"])  # list fields survive the round trip
+        self.assertIsNone(out[1]["elig"])
+        self.assertNotIn("description", out[0])  # never published
 
     def test_off_without_a_key(self):
         out = add_eligibility(self.df(), {}, api_key="", ask=lambda s, k, *rest: {"open_to_masters": 0.9})
