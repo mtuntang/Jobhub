@@ -1,12 +1,14 @@
 """Second layer for eligibility: ask Jev about the postings the rules left undecided.
 
 The rules in details.py read titles and keyword patterns. Half of the student postings say nothing
-matchable about who may apply, and a few say "Co-Op" while requiring a Master's. For those only, this
-sends Jev (TypeSafe's decision model) the eligibility sentences of the posting and one yes/no question:
-is a Master's student in a co-op program eligible?
+matchable about who may apply, and a few say "Co-Op" while requiring a Master's. Every listed posting with
+a description is sent to Jev (TypeSafe's decision model): its eligibility sentences and two questions, who
+may apply and whether a school co-op program is required. Rule tags don't exempt a posting; asking about
+everything is the cross-check.
 
 Cost: $0.042 per million input tokens with free output, and the excerpt is ~4x smaller than the
-description, so a few hundred postings cost a cent or two. Off unless TYPESAFE_API_KEY is set.
+description, so ~2,000 postings cost about $0.16, once: answers are cached per URL. Set JEV_REFRESH=1 to
+ask again about postings that already have an answer. Off unless a key is set.
 """
 import json
 import os
@@ -38,10 +40,8 @@ def settings() -> tuple[float, float, float, int, int]:
     return (float(os.getenv("JEV_MIN_OPEN", "0.60")),  # p(open to masters) needed to say "Master's welcome"
             float(os.getenv("JEV_MIN_EXCL", "0.90")),  # p(undergrad only) needed to say "not for Master's"
             float(os.getenv("JEV_MIN_COOP", "0.75")),  # p(co-op program required) needed to say so
-            int(os.getenv("JEV_MAX", "200")),  # bounds the cost of one run; 0 = every ambiguous posting
+            int(os.getenv("JEV_MAX", "0")),  # bounds the cost of one run; 0 = no cap, every posting
             int(os.getenv("JEV_RPM", "0")))  # 0 = as fast as the workers can go
-STUDENT_KINDS = ("Co-op", "Internship")
-DEGREE_TAGS = ("Undergrad only", "Grad students only")  # the rules already decided these
 # A choice, not a yes/no: on 20 real postings the noul never passed 0.85 for 11 of 13 postings that do
 # accept Master's, while this picked the right class 14 times out of 16 verifiable ones.
 QUESTION = "Which students may apply for this posting?"
@@ -78,7 +78,7 @@ def excerpt(text: str, limit: int = MAX_EXCERPT) -> str:
     strong = [s for s in sentences if STRONG.search(s)]
     weak = [s for s in sentences if s not in strong and WEAK.search(s)]
     out, size = [], 0
-    for s in strong + weak:
+    for s in (strong + weak) or sentences:  # nothing about students at all: send the opening instead
         if size + len(s) > limit and out:
             continue  # skip a long sentence rather than truncating one
         out.append(s)
@@ -105,12 +105,8 @@ def coop(coop_required: float, min_coop: float = 0.75) -> str:
 
 
 def needs_asking(row, known: dict) -> bool:
-    """Only student postings the rules could not decide on, that we have not asked about before."""
-    if row.get("kind") not in STUDENT_KINDS or row.get("job_url") in known:
-        return False
-    tags = row.get("reqs")
-    tags = tags if isinstance(tags, (list, tuple)) else []  # pandas turns a missing list into NaN
-    return not any(tag in tags for tag in DEGREE_TAGS)
+    """Every posting not asked about before, whatever its kind or rule tags (the cross-check)."""
+    return bool(row.get("job_url")) and row.get("job_url") not in known
 
 
 def model_for(endpoint: str, model: str) -> str:
@@ -206,11 +202,18 @@ def add_eligibility(df: pd.DataFrame, known: dict, api_key: str | None = None, a
     min_open, min_excl, min_coop, max_per_run, rpm = settings()
 
     known = {u: v for u, v in known.items() if v and v.get("elig")}
+    if os.getenv("JEV_REFRESH", "").lower() in ("1", "true", "yes"):
+        print("  eligibility layer: JEV_REFRESH set, asking again about postings that already have an answer")
+        known = {}
     for i in df.index[df["job_url"].isin(known)]:  # reuse answers from previous runs, co-op one included
         for k in ANSWERS:
             df.at[i, k] = known[df.at[i, "job_url"]].get(k)
 
-    todo = [i for i, row in df.iterrows() if needs_asking(row, known) and excerpt(str(row.get("description") or ""))]
+    def text(i) -> str:  # a missing description is NaN, and str(NaN) would send Jev the word "nan"
+        d = df.at[i, "description"] if "description" in df else None
+        return excerpt(d) if isinstance(d, str) else ""
+
+    todo = [i for i, row in df.iterrows() if needs_asking(row, known) and text(i)]
     if not todo:
         print("  eligibility layer: nothing new to ask")
         return df
@@ -224,7 +227,7 @@ def add_eligibility(df: pd.DataFrame, known: dict, api_key: str | None = None, a
     def work(i):
         wait()
         try:
-            return i, ask_retry(ask, excerpt(str(df.at[i, "description"])), key, model, endpoint)
+            return i, ask_retry(ask, text(i), key, model, endpoint)
         except Exception as e:  # a throttled or malformed answer leaves the row unclassified
             read = getattr(e, "read", None)
             detail = f": {read()[:160].decode('utf-8', 'replace')}" if read else ""
