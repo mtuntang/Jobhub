@@ -12,6 +12,7 @@ import {
   type Job,
   type LoadState,
 } from '@/lib/jobs';
+import { useStoredSet } from '@/lib/marks';
 
 const PAGE = 20;
 
@@ -22,6 +23,8 @@ export default function JobListings({ jobs, state, onRetry, onBack }: JobListing
   const [visible, setVisible] = useState(PAGE);
   const filtered = useMemo(() => filterJobs(jobs, filters), [jobs, filters]);
   const active = Object.values(filters).some(Boolean);
+  const [clicked, markClicked] = useStoredSet('jobhub:clicked');
+  const [applied, markApplied] = useStoredSet('jobhub:applied');
 
   const update = (key: keyof Filters) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setFilters((f) => ({ ...f, [key]: e.target.value }));
@@ -131,29 +134,64 @@ export default function JobListings({ jobs, state, onRetry, onBack }: JobListing
         {state === 'ready' && filtered.length > 0 && (
           <ul className="mt-3 divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
             {filtered.slice(0, visible).map((job) => (
-              <li key={job.id ?? job.job_url}>
+              <li key={job.id ?? job.job_url} className="flex items-center">
                 <a
                   href={job.job_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group flex items-center gap-4 px-4 py-4 transition-colors hover:bg-orange-50 focus-visible:bg-orange-50"
+                  onClick={() => markClicked(job.job_url, true)}
+                  onAuxClick={() => markClicked(job.job_url, true)}
+                  className="group flex min-w-0 flex-1 items-center gap-4 py-4 pl-4 pr-2 transition-colors hover:bg-orange-50 focus-visible:bg-orange-50"
                 >
                   <DateBadge date={job.date_posted} />
                   <div className="min-w-0 flex-1">
-                    <h2 className="font-semibold group-hover:text-custom-orange-ink">{job.title}</h2>
+                    <h2
+                      className={`font-semibold group-hover:text-custom-orange-ink ${clicked.has(job.job_url) ? 'text-stone-600' : ''}`}
+                    >
+                      {job.title}
+                      {clicked.has(job.job_url) && (
+                        <span className="ml-2 rounded bg-stone-100 px-1.5 py-0.5 align-middle text-xs font-medium text-stone-600">
+                          Viewed
+                        </span>
+                      )}
+                    </h2>
                     <p className="truncate text-stone-600">{[job.company, job.location].filter(Boolean).join(' · ')}</p>
                   </div>
                   <svg
                     viewBox="0 0 20 20"
                     fill="currentColor"
                     aria-hidden="true"
-                    className="h-4 w-4 shrink-0 text-stone-500 group-hover:text-custom-orange-ink"
+                    className="hidden h-4 w-4 shrink-0 text-stone-500 group-hover:text-custom-orange-ink sm:block"
                   >
                     <path d="M11 3a1 1 0 1 0 0 2h2.59l-6.3 6.29a1 1 0 1 0 1.42 1.42L15 6.41V9a1 1 0 1 0 2 0V4a1 1 0 0 0-1-1h-5Z" />
                     <path d="M5 5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-3a1 1 0 1 0-2 0v3H5V7h3a1 1 0 0 0 0-2H5Z" />
                   </svg>
                   <span className="sr-only">(opens in a new tab)</span>
                 </a>
+                <button
+                  onClick={() => markApplied(job.job_url, !applied.has(job.job_url))}
+                  className={`mr-3 inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
+                    applied.has(job.job_url)
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
+                      : 'border-stone-300 text-stone-700 hover:border-stone-400 hover:bg-stone-50'
+                  }`}
+                >
+                  {applied.has(job.job_url) ? (
+                    <>
+                      <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" className="h-4 w-4">
+                        <path
+                          fillRule="evenodd"
+                          d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.58l7.3-7.3a1 1 0 0 1 1.4 0Z"
+                          clipRule="evenodd"
+                        />
+                      </svg>
+                      Applied
+                    </>
+                  ) : (
+                    'Mark applied'
+                  )}
+                  <span className="sr-only">: {job.title}</span>
+                </button>
               </li>
             ))}
           </ul>
