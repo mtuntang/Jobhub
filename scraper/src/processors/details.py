@@ -1,0 +1,220 @@
+"""Derive display fields from a raw jobspy row: kind, work mode, pay, term, tech stack, requirements.
+
+Heuristics over title + description. Wrong guesses show as a missing or off label, never as lost jobs.
+"""
+import re
+
+import pandas as pd
+
+CO_OP = re.compile(r"\bco-?\s?op\b|\bcoop\b", re.I)
+INTERN = re.compile(r"\bintern(ship)?s?\b|\bstagiaire\b|\bstage\b", re.I)
+HYBRID = re.compile(r"\bhybrid\b", re.I)
+ON_SITE = re.compile(r"\bon-?\s?site\b|\bin[- ]office\b|\bin[- ]person\b", re.I)
+REMOTE = re.compile(r"\bremote\b|\bwork from home\b|\bWFH\b", re.I)
+SEASON = re.compile(r"\b(winter|summer|fall|autumn|spring)\s+(?:term\s+)?(20\d\d)\b", re.I)
+MONTHS = re.compile(r"\b(\d{1,2})(?:\s*(?:-|–|to|or)\s*(\d{1,2}))?[\s-]*months?\b", re.I)
+PERIOD = {"hourly": "hr", "daily": "day", "weekly": "wk", "monthly": "mo", "yearly": "yr"}
+
+# (label, pattern). Case-sensitive where the word is also plain English (Excel, Rust, Spring, Unity...).
+STACK = [
+    (label, re.compile(p, 0 if cs else re.I))
+    for label, p, cs in [
+        ("Python", r"\bpython\b", False),
+        ("Java", r"\bjava\b(?!\s*script)", False),
+        ("JavaScript", r"\bjavascript\b", False),
+        ("TypeScript", r"\btypescript\b", False),
+        ("C++", r"(?<![\w+])c\+\+", False),
+        ("C#", r"(?<![\w#])c#", False),
+        ("Golang", r"\bgolang\b", False),
+        ("Rust", r"\bRust\b", True),
+        ("Kotlin", r"\bkotlin\b", False),
+        ("Swift", r"\bSwift\b", True),
+        ("Ruby", r"\bRuby\b", True),
+        ("PHP", r"\bphp\b", False),
+        ("Scala", r"\bScala\b", True),
+        ("SQL", r"\bsql\b", False),
+        ("PostgreSQL", r"\bpostgres(ql)?\b", False),
+        ("MongoDB", r"\bmongo(db)?\b", False),
+        ("React", r"\breact(\.js|js)?\b(?!\s*native)", False),
+        ("React Native", r"\breact\s*native\b", False),
+        ("Angular", r"\bangular\b", False),
+        ("Vue", r"\bvue(\.js)?\b", False),
+        ("Node.js", r"\bnode(\.js|js)\b", False),
+        ("Django", r"\bdjango\b", False),
+        ("Flask", r"\bflask\b", False),
+        ("Spring Boot", r"\bspring\s*boot\b", False),
+        (".NET", r"(?<!\w)\.net\b", False),
+        ("AWS", r"\bAWS\b|\bamazon web services\b", False),
+        ("Azure", r"\bazure\b", False),
+        ("GCP", r"\bGCP\b|\bgoogle cloud\b", False),
+        ("Docker", r"\bdocker\b", False),
+        ("Kubernetes", r"\bkubernetes\b|\bk8s\b", False),
+        ("Terraform", r"\bterraform\b", False),
+        ("Linux", r"\blinux\b", False),
+        ("Git", r"\bgit\b", False),
+        ("CI/CD", r"\bci\s*/\s*cd\b", False),
+        ("GraphQL", r"\bgraphql\b", False),
+        ("Spark", r"\b(apache\s+|py)?spark\b", False),
+        ("Kafka", r"\bkafka\b", False),
+        ("Airflow", r"\bairflow\b", False),
+        ("Snowflake", r"\bSnowflake\b", True),
+        ("Databricks", r"\bdatabricks\b", False),
+        ("Pandas", r"\bpandas\b", False),
+        ("PyTorch", r"\bpytorch\b", False),
+        ("TensorFlow", r"\btensorflow\b", False),
+        ("scikit-learn", r"\bscikit[- ]learn\b|\bsklearn\b", False),
+        ("LLMs", r"\bLLMs?\b", True),
+        ("Tableau", r"\btableau\b", False),
+        ("Power BI", r"\bpower\s*bi\b", False),
+        ("Excel", r"\bExcel\b", True),
+        ("MATLAB", r"\bmatlab\b", False),
+        ("Figma", r"\bfigma\b", False),
+        ("Selenium", r"\bselenium\b", False),
+        ("Unity", r"\bUnity\b", True),
+        ("Salesforce", r"\bsalesforce\b", False),
+        ("ServiceNow", r"\bservicenow\b", False),
+        ("Active Directory", r"\bactive directory\b", False),
+    ]
+]
+MAX_STACK = 8
+
+# Eligibility notes, most restrictive first. Phrasing comes from real postings; generic boilerplate
+# ("eligible to work in Canada", EEO "citizenship status") is deliberately not matched.
+_R = re.I
+REQUIREMENTS = [
+    ("Security clearance", re.compile(
+        r"security clearance|reliability (status|clearance|screening)|secret (level )?clearance|\bITAR\b", _R)),
+    ("Controlled Goods (CGP)", re.compile(r"controlled goods", _R)),
+    ("Citizens / PR only", re.compile(
+        r"must be (a )?canadian citizen|canadian citizens?(hip)? or (a )?permanent resident|"
+        r"citizens? (and|or) permanent residents? (only|of canada)", _R)),
+    ("No visa sponsorship", re.compile(
+        r"(not|unable to|cannot|can't|won't) (\w+ )?(provide |offer |support )?(visa |immigration )?sponsor|"
+        r"no (visa )?sponsorship", _R)),
+    ("School co-op program required", re.compile(
+        r"(enrolled|registered|participating) in an? (recognized |accredited |approved |university |"
+        r"post-secondary )?co-?op(erative)?( education)? program|co-op work term through your (school|institution)", _R)),
+    ("Must return to school after", re.compile(r"return\w* to (full[- ]time )?(in[- ]person )?(school|studies)", _R)),
+    ("French required", re.compile(
+        r"\b(french|bilingual\w*)\b[^.\n]{0,60}?\b(is |are )?(?<!not )(required|essential|mandatory)\b|"
+        r"\bmust (be able to )?(speak|read|write|communicate)[^.\n]{0,30}\bfrench\b", _R)),
+    ("Driver's licence", re.compile(r"driver'?s?'? licen[cs]e", _R)),
+    ("Background check", re.compile(r"background (check|screening)|criminal record check|police (clearance|check)", _R)),
+]
+UNDERGRAD = re.compile(r"\bundergrad(uate)?\b|\bbachelor'?s?\b", re.I)
+GRAD = re.compile(r"\bmaster'?s?\b|\bph\.?d\b|(?<!under)\bgraduate (student|program|degree|studies)\b", re.I)
+YEAR = re.compile(r"\b(1st|2nd|3rd|4th|first|second|third|fourth|final)(?:\s+or\s+(1st|2nd|3rd|4th|first|second|third|fourth|final))?[- ]year\b", re.I)
+ORDINAL = {"first": "1st", "second": "2nd", "third": "3rd", "fourth": "4th"}
+# A degree or year only counts as an eligibility note next to study wording:
+# "Bachelor's degree in Accounting" (a degree holder) and "the first year in this position" don't.
+STUDYING = re.compile(r"pursu|toward|in study|studying|student|enrol|registered|currently", re.I)
+STUDY_YEAR = re.compile(r"student|study|studies|program|degree|university|college|engineering|computer|complet", re.I)
+
+
+def _near(text: str, m: re.Match, context: re.Pattern, before: int, after: int = 0) -> bool:
+    return bool(context.search(text[max(0, m.start() - before): m.end() + after]))
+
+GPA = re.compile(
+    r"\bminimum\b[^.\n]{0,30}?\b(?:GPA|average|grade)\b[^.\n]{0,20}?(\d\.\d{1,2}|\d{2}\s?%)|"
+    r"(\d\.\d{1,2})\s*(?:/\s*4(?:\.0)?\s*)?(?:cumulative |overall )?GPA\b", re.I)
+
+
+def requirements(text: str) -> list[str] | None:
+    """Short eligibility notes found in a posting (clearance, citizenship, program, year, GPA...)."""
+    found = [label for label, pattern in REQUIREMENTS if pattern.search(text)]
+    under = any(_near(text, m, STUDYING, 50) for m in UNDERGRAD.finditer(text))
+    grad = any(_near(text, m, STUDYING, 50) for m in GRAD.finditer(text))
+    if under != grad:  # both mentioned means either is fine
+        found.append("Undergrad students" if under else "Grad students (Master's/PhD)")
+    years = []
+    for m in YEAR.finditer(text):
+        if not _near(text, m, STUDY_YEAR, 40, 40):
+            continue
+        for y in filter(None, (m[1], m[2])):
+            y = ORDINAL.get(y.lower(), y.lower())
+            if y not in years:
+                years.append(y)
+    if years:
+        found.append(f"{'/'.join(years)} year")
+    if m := GPA.search(text):
+        value = (m[1] or m[2]).replace(" ", "")
+        found.append(f"Min average {value}" if value.endswith("%") else f"Min GPA {value}")
+    return found or None
+
+
+def kind(title: str, description: str, job_type: str) -> str | None:
+    """Co-op vs internship: the title decides, then the description's majority, then jobspy's job_type."""
+    if CO_OP.search(title):
+        return "Co-op"
+    if INTERN.search(title):
+        return "Internship"
+    co, intern = len(CO_OP.findall(description)), len(INTERN.findall(description))
+    if co or intern:
+        return "Co-op" if co >= intern else "Internship"
+    return "Internship" if "internship" in job_type else None
+
+
+def mode(text: str, is_remote: bool) -> str | None:
+    if HYBRID.search(text):
+        return "Hybrid"
+    if is_remote:
+        return "Remote"
+    if ON_SITE.search(text):
+        return "On-site"
+    return "Remote" if REMOTE.search(text) else None
+
+
+def pay(lo, hi, interval, currency, source) -> str | None:
+    """Employer-posted pay only; Glassdoor's 'estimated' figures are guesses (e.g. $113k/yr for an intern)."""
+    if source != "direct_data" or pd.isna(lo) or interval not in PERIOD:
+        return None
+    hi = lo if pd.isna(hi) else hi
+    def fmt(v):
+        return f"{v:,.0f}" if v >= 1000 else f"{v:g}"
+
+    sign = "$" if currency in (None, "CAD") or pd.isna(currency) else f"{currency} "
+    amount = fmt(lo) if lo == hi else f"{fmt(lo)}–{fmt(hi)}"
+    return f"{sign}{amount}/{PERIOD[interval]}"
+
+
+def season(title: str, description: str) -> str | None:
+    m = SEASON.search(title) or SEASON.search(description)
+    return f"{m[1].capitalize().replace('Autumn', 'Fall')} {m[2]}" if m else None
+
+
+def months(title: str, description: str) -> str | None:
+    for text in (title, description):
+        for m in MONTHS.finditer(text):
+            lo, hi = int(m[1]), int(m[2]) if m[2] else None
+            if 2 <= lo <= 24 and (hi is None or lo < hi <= 24):
+                return f"{lo}–{hi}" if hi else str(lo)
+    return None
+
+
+def stack(text: str) -> list[str] | None:
+    found = [label for label, pattern in STACK if pattern.search(text)]
+    return found[:MAX_STACK] or None
+
+
+def enrich(df: pd.DataFrame, scraped: str) -> pd.DataFrame:
+    """Add kind/mode/pay/season/months/stack/reqs/scraped columns to a raw jobspy frame."""
+    def col(name):
+        return df[name] if name in df else pd.Series([None] * len(df), index=df.index)
+
+    title = col("title").fillna("").astype(str)
+    desc = col("description").fillna("").astype(str)
+    location = col("location").fillna("").astype(str)
+    job_type = col("job_type").fillna("").astype(str)
+    remote = col("is_remote").fillna(False).astype(bool)
+    text = title + "\n" + location + "\n" + desc
+    return df.assign(
+        kind=[kind(t, d, j) for t, d, j in zip(title, desc, job_type)],
+        mode=[mode(x, r) for x, r in zip(text, remote)],
+        pay=[pay(*row) for row in zip(col("min_amount"), col("max_amount"), col("interval"), col("currency"),
+                                      col("salary_source"))],
+        season=[season(t, d) for t, d in zip(title, desc)],
+        months=[months(t, d) for t, d in zip(title, desc)],
+        stack=[stack(t + "\n" + d) for t, d in zip(title, desc)],
+        reqs=[requirements(t + "\n" + d) for t, d in zip(title, desc)],
+        scraped=scraped,
+    )

@@ -2,8 +2,12 @@ from datetime import date, timedelta
 
 import pandas as pd
 
-# The fields the client reads; keeps jobs.json small.
-COLUMNS = ["title", "company", "location", "date_posted", "job_url"]
+# The fields the client reads; keeps jobs.json small (descriptions are not published).
+# kind..scraped come from details.enrich(); `scraped` is the last run that saw the job.
+COLUMNS = [
+    "title", "company", "location", "date_posted", "job_url",
+    "kind", "mode", "pay", "season", "months", "stack", "reqs", "scraped",
+]
 MAX_AGE_DAYS = 30
 SUFFIX = r"[\s,]+(limited|ltd|inc|corp|corporation|llc|co)\.?$"
 

@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 from jobspy import scrape_jobs
 
 from src.processors.aggregator import merge
+from src.processors.details import enrich
 
 load_dotenv()
 
@@ -47,6 +48,7 @@ def scrape_term(term: str) -> list[pd.DataFrame]:
                 hours_old=HOURS_OLD,
                 offset=OFFSET,
                 proxies=PROXIES,
+                fetch_description=True,  # Glassdoor omits descriptions otherwise; details are parsed from them
                 verbose=0,
             )
         except Exception as e:
@@ -104,7 +106,8 @@ def main() -> int:
 
     s3 = boto3.client("s3") if S3_BUCKET_NAME else None
     old, etag = load(s3)
-    rows = merge(pd.concat(frames, ignore_index=True), old, date.today())
+    today = date.today()
+    rows = merge(enrich(pd.concat(frames, ignore_index=True), today.isoformat()), old, today)
     if not rows:
         print("Nothing left after filtering; keeping the published file.")
         return 1
