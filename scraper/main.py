@@ -11,6 +11,7 @@ from jobspy import scrape_jobs
 
 from src.processors.aggregator import merge
 from src.processors.details import enrich
+from src.sources.ats import scrape_companies
 
 load_dotenv()
 
@@ -32,7 +33,10 @@ PROXIES = env_list("PROXIES") or None
 S3_BUCKET_NAME = os.getenv("S3_BUCKET_NAME")
 JOBS_KEY = os.getenv("JOBS_KEY", "data/jobs.json")
 CACHE_SECONDS = int(os.getenv("CACHE_SECONDS", "300"))
-LOCAL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "jobs.json")
+HERE = os.path.dirname(os.path.abspath(__file__))
+LOCAL_PATH = os.path.join(HERE, "data", "jobs.json")
+# Company career feeds (Greenhouse/Lever/Ashby/SmartRecruiters); set COMPANIES_FILE= (empty) to skip them.
+COMPANIES_FILE = os.getenv("COMPANIES_FILE", os.path.join(HERE, "companies.json"))
 
 
 def scrape_term(term: str) -> list[pd.DataFrame]:
@@ -98,6 +102,11 @@ def save(s3, rows: list[dict], etag: str | None) -> None:
 
 def main() -> int:
     frames = []
+    if COMPANIES_FILE:
+        print(f"Company feeds ({os.path.basename(COMPANIES_FILE)})")
+        companies = scrape_companies(COMPANIES_FILE)
+        if companies is not None:
+            frames.append(companies)  # first, so a company's own posting wins the dedupe over board copies
     for term in SEARCH_TERMS:
         print(f"Scraping '{term}'")
         frames += scrape_term(term)
@@ -116,8 +125,8 @@ def main() -> int:
     save(s3, rows, etag)
     target = f"s3://{S3_BUCKET_NAME}/{JOBS_KEY}" if s3 else LOCAL_PATH
     kept = {r["job_url"] for r in rows}
-    pruned = sum(1 for r in old if r.get("job_url") not in kept)
-    print(f"Published {len(rows)} jobs (was {len(old)}, pruned {pruned} older than {MAX_AGE_DAYS} days) to {target}")
+    dropped = sum(1 for r in old if r.get("job_url") not in kept)  # stale by date, or collapsed into a duplicate
+    print(f"Published {len(rows)} jobs (was {len(old)}, dropped {dropped} stale or duplicate) to {target}")
     return 0
 
 

@@ -265,10 +265,11 @@ def enrich(df: pd.DataFrame, scraped: str) -> pd.DataFrame:
     location = col("location").fillna("").astype(str)
     job_type = col("job_type").fillna("").astype(str)
     remote = col("is_remote").fillna(False).astype(bool)
+    workplace = col("workplace")  # set by company feeds, which state it outright
     text = title + "\n" + location + "\n" + desc
     return df.assign(
         kind=[kind(t, d, j, lo, iv) for t, d, j, lo, iv in zip(title, desc, job_type, col("min_amount"), col("interval"))],
-        mode=[mode(x, r) for x, r in zip(text, remote)],
+        mode=[w if isinstance(w, str) else mode(x, r) for w, x, r in zip(workplace, text, remote)],
         pay=[pay(*row) for row in zip(col("min_amount"), col("max_amount"), col("interval"), col("currency"),
                                       col("salary_source"))],
         season=[season(t, d) for t, d in zip(title, desc)],

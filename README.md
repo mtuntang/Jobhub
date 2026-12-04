@@ -9,12 +9,16 @@ scraper (scheduled) ──read, merge, write──▶ s3://<bucket>/data/jobs.js
 next build (static) ──aws s3 sync────────▶ s3://<bucket>/ (index.html…) ─┴▶ CloudFront ▶ browser
 ```
 
-Each scraper run downloads the published `jobs.json`, adds the new jobs, dedupes them (same URL, or same title and company on two sites), keeps Canadian jobs posted in the last 7 days (`MAX_AGE_DAYS`; older ones are pruned), sorts newest first and uploads it again. The browser downloads that one file and filters it locally.
+Each scraper run downloads the published `jobs.json`, adds the new jobs, dedupes them (same URL, or same title and company), keeps Canadian jobs posted in the last 7 days (`MAX_AGE_DAYS`; older ones are pruned), sorts newest first and uploads it again. The browser downloads that one file and filters it locally.
+
+Job boards age out fast: a posting drops out of the search results within days, so board rows are pruned by **posted** date. A company's own feed lists every open role, internships posted months ago and still hiring included, so company rows are pruned by **when a run last saw them** instead.
 
 | Path | What it is |
 |---|---|
 | `scraper/main.py` | Runs [python-jobspy](https://github.com/speedyapply/JobSpy) per search term and site, then loads, merges and publishes `jobs.json`. |
 | `scraper/src/processors/aggregator.py` | The dedupe, the 7-day prune and the merge (`clean`, `merge`). |
+| `scraper/companies.json` | The companies read straight from their own career feeds: `[{"name", "ats", "slug"}]`, where `ats` is `greenhouse`, `lever`, `ashby` or `smartrecruiters`. Unset `COMPANIES_FILE` to skip them. |
+| `scraper/src/sources/ats.py` | Reads those public feeds (the same JSON the companies' career pages use): no blocking, full descriptions, exact dates, direct apply links. Keeps Canadian jobs with a co-op/intern or tech title. |
 | `scraper/src/processors/details.py` | Reads each posting's title and description into short fields: Co-op / Internship, Remote / Hybrid / On-site, employer-posted pay, term, tech stack, and eligibility notes (security clearance, citizens/PR only, school co-op program, year of study, GPA, French...). Descriptions themselves are not published. |
 | `client/` | Next.js 14 + Tailwind, exported as static files (`output: 'export'`). Landing page and job list with search, job type (co-op / internship / full-time / part-time & contract), province, role and date filters. Filters persist in `localStorage`. |
 | `client/lib/jobs.ts` | `jobs.json` row type and the filter logic. |

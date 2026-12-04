@@ -6,7 +6,7 @@ import pandas as pd
 # kind..scraped come from details.enrich(); `scraped` is the last run that saw the job.
 COLUMNS = [
     "title", "company", "location", "date_posted", "job_url",
-    "kind", "mode", "pay", "season", "months", "stack", "reqs", "scraped",
+    "kind", "mode", "pay", "season", "months", "stack", "reqs", "scraped", "source",
 ]
 MAX_AGE_DAYS = 7  # default; main.py reads MAX_AGE_DAYS from the env
 # Trailing words that vary between boards for one employer ("L3Harris" vs "L3Harris Technologies").
@@ -34,7 +34,11 @@ def merge(new: pd.DataFrame, old: list[dict], today: date, max_age_days: int = M
     # Glassdoor dates are UTC, so a job can look posted "tomorrow"; never later than the scrape.
     posted = posted.clip(upper=pd.Timestamp(today))
     cutoff = pd.Timestamp(today - timedelta(days=max_age_days))
-    keep = (posted >= cutoff) & df["location"].str.contains("Canada", na=False)
+    # Company feeds list only open postings (a Waabi internship can stay up for a year), so age those by when
+    # a run last saw them; job-board rows age by posting date.
+    seen = pd.to_datetime(df["scraped"].astype(str).str[:10], format="%Y-%m-%d", errors="coerce")
+    age = seen.where(df["source"].eq("company"), posted)
+    keep = (age >= cutoff) & df["location"].str.contains("Canada", na=False)
     df = df[keep].assign(date_posted=posted[keep].dt.strftime("%Y-%m-%d"))
     df = df.sort_values("date_posted", ascending=False, kind="stable")
     return df.astype(object).where(df.notna(), None).to_dict("records")

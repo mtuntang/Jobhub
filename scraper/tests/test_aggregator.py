@@ -57,6 +57,16 @@ class MergeTest(unittest.TestCase):
         self.assertEqual([r["job_url"] for r in merge(pd.DataFrame([job("new")]), old, TODAY)], ["new", "week"])
         self.assertEqual(len(merge(pd.DataFrame([job("new")]), old, TODAY, max_age_days=30)), 3)
 
+    def test_company_rows_age_by_last_seen_not_posted(self):
+        old = [
+            {**job("open", title="Intern", posted="2025-12-18"), "source": "company", "scraped": "2026-12-01"},
+            {**job("closed", title="Gone", posted="2026-11-01"), "source": "company", "scraped": "2026-11-20"},
+            {**job("board", title="Board", posted="2025-12-18"), "scraped": "2026-12-01"},
+        ]
+        rows = merge(pd.DataFrame([job("new")]), old, TODAY)
+        self.assertEqual([r["job_url"] for r in rows], ["new", "open"])
+        self.assertEqual(rows[1]["date_posted"], "2025-12-18")  # posting date is still shown as-is
+
     def test_posted_date_never_after_today(self):
         rows = merge(pd.DataFrame([job("a", posted="2026-12-04")]), [], TODAY)
         self.assertEqual(rows[0]["date_posted"], "2026-12-03")
