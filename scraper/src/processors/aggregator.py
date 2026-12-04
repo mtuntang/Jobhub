@@ -21,6 +21,12 @@ def clean(df: pd.DataFrame) -> pd.DataFrame:
     title = df["title"].fillna("").str.lower().str.strip()
     company = df["company"].fillna("").str.lower().str.replace(SUFFIX, "", regex=True).str.strip(" .,")
     df = df[~(title + "|" + company).duplicated()]
+    # Same job, employer spelled differently on each board ("ARYZE Development and Construction Services" vs
+    # "Aryze Developments Inc."): same title, city and pay, and the company names still start the same way.
+    city = df["location"].fillna("").str.split(",").str[0].str.lower().str.strip()
+    first_word = company.str.replace(r"[^a-z0-9 ]", "", regex=True).str.split().str[0]
+    loose = title + "|" + city + "|" + df["pay"].fillna("").astype(str) + "|" + first_word
+    df = df[~(loose.duplicated() & (first_word.str.len() > 3))]
     return df.reindex(columns=COLUMNS)
 
 

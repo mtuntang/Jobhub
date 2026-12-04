@@ -27,8 +27,16 @@ export type LoadState = 'loading' | 'ready' | 'error';
 export type Kind = 'Co-op' | 'Internship' | 'Full-time' | 'Part-time' | 'Contract';
 export const STUDENT_KINDS: Kind[] = ['Co-op', 'Internship'];
 
-export type Filters = { q: string; type: string; province: string; role: string; days: string };
-export const EMPTY_FILTERS: Filters = { q: '', type: '', province: '', role: '', days: '' };
+export type Filters = {
+  q: string;
+  type: string;
+  province: string;
+  role: string;
+  days: string;
+  masters: string; // '1' = only postings a Master's student may apply to
+  coop: string; // '1' = only postings that require a school co-op program
+};
+export const EMPTY_FILTERS: Filters = { q: '', type: '', province: '', role: '', days: '', masters: '', coop: '' };
 
 export function parseJobs(data: unknown): Job[] {
   if (!Array.isArray(data)) throw new Error('jobs.json is not an array');
@@ -157,6 +165,8 @@ export function parseFilters(raw: string | null): Filters {
       'days',
       DATE_RANGES.map(([v]) => v),
     ),
+    masters: pick('masters', ['1']),
+    coop: pick('coop', ['1']),
   };
 }
 
@@ -190,6 +200,8 @@ export function filterJobs(jobs: Job[], f: Filters, now = new Date()): Job[] {
         .toLowerCase();
       if (!terms.every((t) => hay.includes(t))) return false;
     }
+    if (f.masters === '1' && job.elig !== 'open') return false;
+    if (f.coop === '1' && job.coop !== 'yes') return false;
     if (f.type && !matchesType(job.kind, f.type)) return false;
     if (f.province && provinceOf(job.location) !== f.province) return false;
     if (role && !role.test(job.title ?? '')) return false;

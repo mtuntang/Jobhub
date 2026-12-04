@@ -57,8 +57,8 @@ export default function JobListings({ jobs, state, onRetry, onBack }: JobListing
           Pay, stack and requirements are read from each posting automatically. Check the listing before you apply.
         </p>
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="relative block sm:col-span-2 lg:col-span-4">
+        <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <label className="relative col-span-2 block lg:col-span-4">
             <span className="sr-only">Search</span>
             <svg
               viewBox="0 0 20 20"
@@ -102,6 +102,24 @@ export default function JobListings({ jobs, state, onRetry, onBack }: JobListing
             all="Any date"
             options={DATE_RANGES}
           />
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wide text-stone-500">Shortlist</span>
+          <Toggle
+            active={filters.masters === '1'}
+            tone="emerald"
+            onClick={() => setFilters({ ...filters, masters: filters.masters === '1' ? '' : '1' })}
+          >
+            Master’s welcome
+          </Toggle>
+          <Toggle
+            active={filters.coop === '1'}
+            tone="amber"
+            onClick={() => setFilters({ ...filters, coop: filters.coop === '1' ? '' : '1' })}
+          >
+            Co-op program required
+          </Toggle>
         </div>
 
         <div className="mt-6 flex min-h-6 items-center justify-between text-sm text-stone-600">
@@ -231,6 +249,40 @@ function Select({ label, value, onChange, all, options }: SelectProps) {
   );
 }
 
+type ToggleProps = { active: boolean; tone: 'emerald' | 'amber'; onClick: () => void; children: React.ReactNode };
+
+// A filter that reads as a state, not a control: the chip itself is the verdict it filters on.
+function Toggle({ active, tone, onClick, children }: ToggleProps) {
+  const on = {
+    emerald: 'bg-emerald-50 text-emerald-900 ring-emerald-300',
+    amber: 'bg-amber-50 text-amber-900 ring-amber-300',
+  }[tone];
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium ring-1 ring-inset transition-colors ${
+        active ? on : 'bg-white text-stone-600 ring-stone-300 hover:bg-stone-50 hover:text-stone-900'
+      }`}
+    >
+      <svg
+        viewBox="0 0 20 20"
+        fill="currentColor"
+        aria-hidden="true"
+        className={`h-3.5 w-3.5 ${active ? '' : 'opacity-0'}`}
+      >
+        <path
+          fillRule="evenodd"
+          d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.58l7.3-7.3a1 1 0 0 1 1.4 0Z"
+          clipRule="evenodd"
+        />
+      </svg>
+      {children}
+    </button>
+  );
+}
+
 function Notice({ title, children }: { title?: string; children: React.ReactNode }) {
   return (
     <div className="mt-3 rounded-xl border border-stone-200 bg-white px-6 py-10 text-center text-stone-600">
@@ -276,36 +328,42 @@ function JobDetails({ job }: { job: Job }) {
           {job.stack.join(' · ')}
         </p>
       ) : null}
-      {job.elig === 'open' || job.elig === 'no' ? (
-        <p className="mt-2 text-xs">
-          <span
-            className={`${chip} ring-1 ring-inset ${
-              job.elig === 'open'
-                ? 'bg-emerald-50 text-emerald-900 ring-emerald-200'
-                : 'bg-stone-100 text-stone-700 ring-stone-300'
-            }`}
-          >
-            {job.elig === 'open' ? 'Master’s welcome' : 'Not for Master’s'}
-          </span>
+      {(job.elig === 'open' || job.elig === 'no' || job.coop === 'yes') && (
+        <ul className="mt-2 flex flex-wrap items-center gap-1.5" aria-label="Eligibility">
+          {job.elig === 'open' && (
+            <li className={`${chip} bg-emerald-50 text-emerald-900 ring-1 ring-inset ring-emerald-200`}>
+              Master’s welcome
+              {typeof job.elig_p === 'number' && (
+                <span className="ml-1 font-normal tabular-nums text-emerald-700">{Math.round(job.elig_p * 100)}%</span>
+              )}
+            </li>
+          )}
+          {job.elig === 'no' && (
+            <li className={`${chip} bg-stone-100 text-stone-700 ring-1 ring-inset ring-stone-300`}>
+              Not for Master’s
+              {typeof job.elig_p === 'number' && (
+                <span className="ml-1 font-normal tabular-nums text-stone-500">{Math.round(job.elig_p * 100)}%</span>
+              )}
+            </li>
+          )}
           {job.coop === 'yes' && (
-            <span className={`${chip} ml-1.5 bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-200`}>
+            <li className={`${chip} bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-200`}>
               Co-op program required
-            </span>
+            </li>
           )}
-          {typeof job.elig_p === 'number' && (
-            <span className="ml-1.5 text-stone-500">({Math.round(job.elig_p * 100)}% sure)</span>
-          )}
-        </p>
-      ) : null}
+        </ul>
+      )}
       {job.reqs?.length ? (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-semibold text-amber-900">Requirements</span>
+          <span className="text-xs font-semibold text-stone-500">Requires</span>
           <ul className="contents">
-            {job.reqs.map((req) => (
-              <li key={req} className={`${chip} bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-200`}>
-                {req}
-              </li>
-            ))}
+            {job.reqs
+              .filter((req) => !(job.coop === 'yes' && req === 'School co-op program required'))
+              .map((req) => (
+                <li key={req} className={`${chip} bg-white text-stone-700 ring-1 ring-inset ring-stone-300`}>
+                  {req}
+                </li>
+              ))}
           </ul>
         </div>
       ) : null}

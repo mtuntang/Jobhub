@@ -29,10 +29,13 @@ class CleanTest(unittest.TestCase):
             job("e", "Co-op", "Coke Bottling"),
             job("f", "Embedded Intern", "L3Harris"),
             job("g", "Embedded Intern", "L3Harris Technologies Canada Inc."),
+            # same posting, employer spelled differently on the two boards
+            {**job("h", "AI & Technology Co-op", "ARYZE Development and Construction Services"), "pay": "$22–27/hr"},
+            {**job("i", "AI & Technology Co-op", "Aryze Developments Inc."), "pay": "$22–27/hr"},
             job(None, "No URL", "Z"),
         ])
         out = clean(df)
-        self.assertEqual(list(out["job_url"]), ["a", "c", "d", "f"])
+        self.assertEqual(list(out["job_url"]), ["a", "c", "d", "f", "h"])
         self.assertEqual(list(out.columns), COLUMNS)
 
 

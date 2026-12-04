@@ -54,13 +54,27 @@ test('type filter groups co-op/internship and part-time/contract', () => {
   assert.deepEqual(urls('other'), ['3', '4']);
 });
 
+test('masters and coop narrow to the second-layer answers', () => {
+  const jobs = [
+    job({ job_url: '1', elig: 'open', coop: 'yes' }),
+    job({ job_url: '2', elig: 'open', coop: 'no' }),
+    job({ job_url: '3', elig: 'no', coop: 'yes' }),
+    job({ job_url: '4' }),
+  ];
+  const urls = (f: Partial<typeof EMPTY_FILTERS>) =>
+    filterJobs(jobs, { ...EMPTY_FILTERS, ...f }, now).map((j) => j.job_url);
+  assert.deepEqual(urls({ masters: '1' }), ['1', '2']);
+  assert.deepEqual(urls({ coop: '1' }), ['1', '3']);
+  assert.deepEqual(urls({ masters: '1', coop: '1' }), ['1']);
+});
+
 test('parseFilters keeps only values the current options offer', () => {
   assert.deepEqual(parseFilters(null), EMPTY_FILTERS);
   assert.deepEqual(parseFilters('not json'), EMPTY_FILTERS);
   assert.deepEqual(parseFilters('[1,2]'), EMPTY_FILTERS);
   assert.deepEqual(
     parseFilters(JSON.stringify({ q: 'python', type: 'student', province: 'BC', role: 'Data', days: '3' })),
-    { q: 'python', type: 'student', province: 'BC', role: 'Data', days: '3' },
+    { q: 'python', type: 'student', province: 'BC', role: 'Data', days: '3', masters: '', coop: '' },
   );
   // '30' was a date option before jobs were pruned to a week; 'XX' was never a province
   assert.deepEqual(parseFilters(JSON.stringify({ days: '30', province: 'XX', type: 1, extra: 'x' })), EMPTY_FILTERS);
