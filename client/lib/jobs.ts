@@ -121,7 +121,85 @@ export const ROLES: Record<string, RegExp> = {
   'QA / Test': /\bqa\b|quality|\btest/i,
   Security: /secur|cyber/i,
   'IT / Network': /\bIT\b|[Ss]upport|[Nn]etwork|[Hh]elp ?[Dd]esk/,
+  // The seasonal {year} searches also bring in the rest of a big employer's student program.
+  'Hardware / Engineering':
+    /electrical|electronic|mechanical|mechatronic|robotic|embedded|firmware|hardware|fpga|asic|civil|chemical|manufactur|metallurg|(?<!software |data |security |cloud |test |quality )engineering/i,
+  'Business / Product':
+    /product|project|business|marketing|sales|operations|financ|accounting|human resources|consult|strategy/i,
 };
+
+// Halls on the landing plan: the first role a title matches, else everything else.
+export const OTHER_HALL = 'Other roles';
+export function roleOf(title: string | null | undefined): string {
+  for (const [role, re] of Object.entries(ROLES)) if (re.test(title ?? '')) return role;
+  return OTHER_HALL;
+}
+
+// One booth square stands for this many postings.
+export const PER_BOOTH = 10;
+
+export type Hall = {
+  role: string;
+  count: number;
+  // One entry per booth, newest first: 2 = posted in the last 2 days, 1 = in the last week, 0 = older.
+  booths: (0 | 1 | 2)[];
+};
+
+// Split rooms into `rows` lines with similar posting totals (largest first into the lightest row), so widths
+// set by count stay comparable across rows: a small hall never ends up alone on a wide row.
+export function balanceRows<T extends { count: number }>(rooms: T[], rows: number): T[][] {
+  const lines = Array.from({ length: Math.max(1, rows) }, () => ({ total: 0, items: [] as T[] }));
+  const cap = Math.ceil(rooms.length / lines.length);
+  for (const room of [...rooms].sort((a, b) => b.count - a.count)) {
+    const open = lines.filter((l) => l.items.length < cap);
+    const lightest = open.reduce((a, b) => (b.total < a.total ? b : a));
+    lightest.items.push(room);
+    lightest.total += room.count;
+  }
+  return lines.map((l) => l.items).filter((l) => l.length);
+}
+
+export type Summary = {
+  total: number;
+  student: number;
+  masters: number;
+  employers: [string, number][]; // company -> open postings, most first
+  halls: Hall[]; // largest first, the catch-all hall last
+  updated: string | null; // the latest scrape date in the file
+};
+
+export function summarize(jobs: Job[], now = new Date()): Summary {
+  const byHall = new Map<string, Job[]>();
+  const byCompany = new Map<string, number>();
+  let updated: string | null = null;
+  for (const job of jobs) {
+    const hall = roleOf(job.title);
+    byHall.set(hall, [...(byHall.get(hall) ?? []), job]);
+    if (job.company) byCompany.set(job.company, (byCompany.get(job.company) ?? 0) + 1);
+    if (job.scraped && (!updated || job.scraped > updated)) updated = job.scraped;
+  }
+  const freshness = (job: Job): 0 | 1 | 2 => {
+    const age = daysAgo(job.date_posted, now);
+    return age === null ? 0 : age <= 2 ? 2 : age <= 7 ? 1 : 0;
+  };
+  const halls = Array.from(byHall, ([role, list]) => {
+    const newest = [...list].sort((a, b) => (b.date_posted ?? '').localeCompare(a.date_posted ?? ''));
+    const booths: Hall['booths'] = [];
+    for (let i = 0; i < newest.length; i += PER_BOOTH) {
+      const chunk = newest.slice(i, i + PER_BOOTH);
+      booths.push(freshness(chunk[Math.floor(chunk.length / 2)])); // the booth's middle posting
+    }
+    return { role, count: list.length, booths };
+  }).sort((a, b) => Number(a.role === OTHER_HALL) - Number(b.role === OTHER_HALL) || b.count - a.count); // overflow hall last
+  return {
+    total: jobs.length,
+    student: jobs.filter((j) => STUDENT_KINDS.includes(j.kind as Kind)).length,
+    masters: jobs.filter((j) => j.elig === 'open').length,
+    employers: Array.from(byCompany).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
+    halls,
+    updated,
+  };
+}
 
 export const TYPES: [string, string][] = [
   ['student', 'Co-op & internship'],
@@ -160,7 +238,7 @@ export function parseFilters(raw: string | null): Filters {
       TYPES.map(([v]) => v),
     ),
     province: pick('province', Object.keys(PROVINCES)),
-    role: pick('role', Object.keys(ROLES)),
+    role: pick('role', [...Object.keys(ROLES), OTHER_HALL]),
     days: pick(
       'days',
       DATE_RANGES.map(([v]) => v),
@@ -168,6 +246,15 @@ export function parseFilters(raw: string | null): Filters {
     masters: pick('masters', ['1']),
     coop: pick('coop', ['1']),
   };
+}
+
+// Filters from a link (/jobs?role=Data&masters=1), validated like saved ones. Null when the URL sets none,
+// so a plain visit keeps the visitor's saved filters.
+export function filtersFromSearch(search: string): Filters | null {
+  const params = new URLSearchParams(search);
+  const keys = Object.keys(EMPTY_FILTERS).filter((k) => params.has(k));
+  if (!keys.length) return null;
+  return parseFilters(JSON.stringify(Object.fromEntries(keys.map((k) => [k, params.get(k)]))));
 }
 
 // Calendar-day diff in local time. `new Date('YYYY-MM-DD')` parses as UTC and lands a day early west of Greenwich.
@@ -191,7 +278,7 @@ export function shortDate(date: string | null | undefined, now = new Date()): st
 
 export function filterJobs(jobs: Job[], f: Filters, now = new Date()): Job[] {
   const terms = f.q.toLowerCase().split(/\s+/).filter(Boolean);
-  const role = f.role ? ROLES[f.role] : null;
+  const role = f.role && f.role !== OTHER_HALL ? ROLES[f.role] : null;
   const maxDays = f.days ? Number(f.days) : null;
   return jobs.filter((job) => {
     if (terms.length) {
@@ -205,6 +292,7 @@ export function filterJobs(jobs: Job[], f: Filters, now = new Date()): Job[] {
     if (f.type && !matchesType(job.kind, f.type)) return false;
     if (f.province && provinceOf(job.location) !== f.province) return false;
     if (role && !role.test(job.title ?? '')) return false;
+    if (f.role === OTHER_HALL && roleOf(job.title) !== OTHER_HALL) return false;
     if (maxDays !== null) {
       const age = daysAgo(job.date_posted, now);
       if (age === null || age > maxDays) return false;

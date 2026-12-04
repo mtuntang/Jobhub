@@ -54,7 +54,15 @@ yarn format                   # prettier
 ## AWS setup
 
 1. **S3 bucket**, private (Block Public Access on). Turn on **versioning**: it is the undo button if a bad run ever publishes a broken `jobs.json`. Add a lifecycle rule on prefix `data/` that expires **noncurrent versions after 7 days**, otherwise every run's old copy is kept forever.
-2. **CloudFront distribution** with the bucket as origin through Origin Access Control (OAC), default root object `index.html`. Optionally map 403/404 to `/404.html`.
+2. **CloudFront distribution** with the bucket as origin through Origin Access Control (OAC), default root object `index.html`. Optionally map 403/404 to `/404.html`. The directory lives at `/jobs/`, exported as `jobs/index.html`, and S3 does not resolve folders on its own, so attach this CloudFront Function to the default behaviour (viewer request):
+   ```js
+   function handler(event) {
+     var r = event.request;
+     if (r.uri.endsWith('/')) r.uri += 'index.html';
+     else if (!r.uri.split('/').pop().includes('.')) r.uri += '/index.html';
+     return r;
+   }
+   ```
 3. **Deploy the site**:
    ```bash
    cd client && yarn build

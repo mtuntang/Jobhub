@@ -1,11 +1,13 @@
 'use client';
 
-import { useMemo, useState, type ChangeEvent } from 'react';
-import Logo from '../logo';
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import SiteHeader from '../site-header';
 import {
   DATE_RANGES,
   EMPTY_FILTERS,
   filterJobs,
+  filtersFromSearch,
+  OTHER_HALL,
   parseFilters,
   PROVINCES,
   ROLES,
@@ -14,15 +16,14 @@ import {
   TYPES,
   type Filters,
   type Job,
-  type LoadState,
 } from '@/lib/jobs';
 import { useStored, useStoredSet } from '@/lib/storage';
+import { useJobs } from '@/lib/use-jobs';
 
 const PAGE = 20;
 
-type JobListingsProps = { jobs: Job[]; state: LoadState; onRetry: () => void; onBack: () => void };
-
-export default function JobListings({ jobs, state, onRetry, onBack }: JobListingsProps) {
+export default function JobListings() {
+  const { jobs, state, reload: onRetry } = useJobs();
   const [filters, saveFilters] = useStored('jobhub:filters', parseFilters);
   const [visible, setVisible] = useState(PAGE);
   const filtered = useMemo(() => filterJobs(jobs, filters), [jobs, filters]);
@@ -37,23 +38,30 @@ export default function JobListings({ jobs, state, onRetry, onBack }: JobListing
   const update = (key: keyof Filters) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setFilters({ ...filters, [key]: e.target.value });
   const clear = () => setFilters(EMPTY_FILTERS);
+  const updated = useMemo(
+    () => jobs.reduce<string | null>((a, j) => (j.scraped && (!a || j.scraped > a) ? j.scraped : a), null),
+    [jobs],
+  );
+
+  // A link from the plan (/jobs/?role=Data) replaces the saved filters once, then the URL goes back to plain.
+  useEffect(() => {
+    const fromLink = filtersFromSearch(window.location.search);
+    if (!fromLink) return;
+    saveFilters(fromLink, JSON.stringify(fromLink));
+    window.history.replaceState(null, '', window.location.pathname);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on arrival
+  }, []);
 
   return (
-    <div className="min-h-screen bg-stone-50 text-custom-black">
-      <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-5xl items-center px-4 py-3">
-          <button onClick={onBack} aria-label="JobHub home" className="rounded-md">
-            <Logo className="text-xl" />
-          </button>
-        </div>
-      </header>
+    <div className="min-h-screen text-custom-black">
+      <SiteHeader current="directory" updated={updated} />
 
-      <main className="mx-auto max-w-5xl px-4 pb-16 pt-8">
-        <h1 className="text-3xl font-bold tracking-tight">Job listings</h1>
+      <main className="mx-auto max-w-6xl px-4 pb-16 pt-8 md:px-8">
+        <h1 className="font-signage text-3xl">Directory</h1>
         <p className="mt-1 text-stone-600">
           Co-op, internship and full-time tech roles across Canada from the past week.
         </p>
-        <p className="mt-1 max-w-prose text-sm text-stone-500">
+        <p className="mt-1 max-w-prose text-sm text-stone-600">
           Pay, stack and requirements are read from each posting automatically. Check the listing before you apply.
         </p>
 
@@ -93,7 +101,7 @@ export default function JobListings({ jobs, state, onRetry, onBack }: JobListing
             value={filters.role}
             onChange={update('role')}
             all="All roles"
-            options={Object.keys(ROLES).map((r) => [r, r])}
+            options={[...Object.keys(ROLES), OTHER_HALL].map((r) => [r, r])}
           />
           <Select
             label="Date posted"
@@ -105,7 +113,7 @@ export default function JobListings({ jobs, state, onRetry, onBack }: JobListing
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wide text-stone-500">Shortlist</span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-stone-600">Shortlist</span>
           <Toggle
             active={filters.masters === '1'}
             tone="emerald"
@@ -223,7 +231,7 @@ export default function JobListings({ jobs, state, onRetry, onBack }: JobListing
 }
 
 const fieldClass =
-  'w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-custom-black placeholder:text-stone-500 focus:border-custom-orange-ink focus:outline-none focus:ring-2 focus:ring-custom-orange/40';
+  'w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-custom-black placeholder:text-stone-600 focus:border-custom-orange-ink focus:outline-none focus:ring-2 focus:ring-custom-orange/40';
 
 type SelectProps = {
   label: string;
@@ -342,7 +350,7 @@ function JobDetails({ job }: { job: Job }) {
             <li className={`${chip} bg-stone-100 text-stone-700 ring-1 ring-inset ring-stone-300`}>
               Not for Master’s
               {typeof job.elig_p === 'number' && (
-                <span className="ml-1 font-normal tabular-nums text-stone-500">{Math.round(job.elig_p * 100)}%</span>
+                <span className="ml-1 font-normal tabular-nums text-stone-600">{Math.round(job.elig_p * 100)}%</span>
               )}
             </li>
           )}
@@ -355,7 +363,7 @@ function JobDetails({ job }: { job: Job }) {
       )}
       {job.reqs?.length ? (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-semibold text-stone-500">Requires</span>
+          <span className="text-xs font-semibold text-stone-600">Requires</span>
           <ul className="contents">
             {job.reqs
               .filter((req) => !(job.coop === 'yes' && req === 'School co-op program required'))
@@ -368,7 +376,7 @@ function JobDetails({ job }: { job: Job }) {
         </div>
       ) : null}
       {(posted || scraped) && (
-        <p className="mt-2 text-xs text-stone-500">
+        <p className="mt-2 text-xs text-stone-600">
           {posted && (
             <>
               Posted <time dateTime={job.date_posted!.slice(0, 10)}>{posted}</time>

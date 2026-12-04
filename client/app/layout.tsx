@@ -1,18 +1,20 @@
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import { Archivo } from 'next/font/google';
 import './globals.css';
 
-const inter = Inter({ subsets: ['latin'] });
+// One family, two voices: Expanded heavy for venue signage, normal width for directory text.
+const archivo = Archivo({ subsets: ['latin'], axes: ['wdth'], variable: '--font-archivo' });
 
 export const metadata: Metadata = {
-  title: 'Job Hub',
-  description: 'Start Your Career Here!',
+  title: 'JobHub: Canadian co-op and internship postings, already read',
+  description:
+    'Co-op, internship and early-career tech postings across Canada, each tagged with term, pay, stack and whether a Master’s student may apply.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className={inter.className}>{children}</body>
+    <html lang="en" className={archivo.variable}>
+      <body className="bg-paper font-sans text-custom-black antialiased">{children}</body>
     </html>
   );
 }

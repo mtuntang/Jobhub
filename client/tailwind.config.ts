@@ -15,11 +15,10 @@ const config: Config = {
         'custom-dark-gray': '#292929',
         'custom-black': '#1b1b1b',
         'custom-white': '#ffffff',
+        paper: '#f4f4f1', // the printed directory: neutral, not cream
       },
-      backgroundImage: {
-        'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
-        'gradient-conic':
-          'conic-gradient(from 180deg at 50% 50%, var(--tw-gradient-stops))',
+      fontFamily: {
+        sans: ['var(--font-archivo)', 'system-ui', 'sans-serif'],
       },
     },
   },

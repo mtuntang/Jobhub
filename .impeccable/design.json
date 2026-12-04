@@ -1,0 +1,445 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T08:16:17+00:00",
+  "title": "Design System: JobHub",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "neutral",
+        "displayName": "Plan Ink",
+        "canonical": "oklch(22.2% 0 0)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "signage-orange": {
+        "role": "primary",
+        "displayName": "Signage Orange",
+        "canonical": "oklch(79.0% 0.168 68.5)",
+        "tonalRamp": [
+          "#110903",
+          "#371f00",
+          "#5e3802",
+          "#885401",
+          "#b57105",
+          "#e48f05",
+          "#fabb73",
+          "#ffebd6"
+        ]
+      },
+      "orange-ink": {
+        "role": "primary",
+        "displayName": "Orange Ink",
+        "canonical": "oklch(51.0% 0.125 56.0)",
+        "tonalRamp": [
+          "#110905",
+          "#381d08",
+          "#653303",
+          "#934b00",
+          "#ba6c2d",
+          "#df8f54",
+          "#f5bb93",
+          "#feeadd"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Directory Paper",
+        "canonical": "oklch(96.6% 0.004 106.5)",
+        "tonalRamp": [
+          "#0b0b09",
+          "#252523",
+          "#424240",
+          "#61615f",
+          "#828280",
+          "#a5a5a2",
+          "#c9c9c6",
+          "#efefec"
+        ]
+      },
+      "sheet-white": {
+        "role": "neutral",
+        "displayName": "Sheet White",
+        "canonical": "oklch(100% 0 0)",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "muted-ink": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "oklch(44.4% 0.010 73.6)",
+        "tonalRamp": [
+          "#1c1917",
+          "#292524",
+          "#44403c",
+          "#57534e",
+          "#78716c",
+          "#d6d3d1",
+          "#f5f5f4",
+          "#fafaf9"
+        ]
+      },
+      "soft-ink": {
+        "role": "neutral",
+        "displayName": "Soft Ink",
+        "canonical": "oklch(37.4% 0.009 67.6)",
+        "tonalRamp": [
+          "#1c1917",
+          "#292524",
+          "#44403c",
+          "#57534e",
+          "#78716c",
+          "#d6d3d1",
+          "#f5f5f4",
+          "#fafaf9"
+        ]
+      },
+      "masters-tint": {
+        "role": "tertiary",
+        "displayName": "Master's Welcome Tint",
+        "tonalRamp": [
+          "#064e3b",
+          "#065f46",
+          "#047857",
+          "#059669",
+          "#10b981",
+          "#6ee7b7",
+          "#d1fae5",
+          "#ecfdf5"
+        ]
+      },
+      "masters-text": {
+        "role": "tertiary",
+        "displayName": "Master's Welcome Text",
+        "tonalRamp": [
+          "#064e3b",
+          "#065f46",
+          "#047857",
+          "#059669",
+          "#10b981",
+          "#6ee7b7",
+          "#d1fae5",
+          "#ecfdf5"
+        ]
+      },
+      "masters-ring": {
+        "role": "tertiary",
+        "displayName": "Master's Welcome Ring",
+        "tonalRamp": [
+          "#064e3b",
+          "#065f46",
+          "#047857",
+          "#059669",
+          "#10b981",
+          "#6ee7b7",
+          "#d1fae5",
+          "#ecfdf5"
+        ]
+      },
+      "coop-tint": {
+        "role": "tertiary",
+        "displayName": "Co-op Required Tint",
+        "tonalRamp": [
+          "#78350f",
+          "#92400e",
+          "#b45309",
+          "#d97706",
+          "#f59e0b",
+          "#fcd34d",
+          "#fef3c7",
+          "#fffbeb"
+        ]
+      },
+      "coop-text": {
+        "role": "tertiary",
+        "displayName": "Co-op Required Text",
+        "tonalRamp": [
+          "#78350f",
+          "#92400e",
+          "#b45309",
+          "#d97706",
+          "#f59e0b",
+          "#fcd34d",
+          "#fef3c7",
+          "#fffbeb"
+        ]
+      },
+      "coop-ring": {
+        "role": "tertiary",
+        "displayName": "Co-op Required Ring",
+        "tonalRamp": [
+          "#78350f",
+          "#92400e",
+          "#b45309",
+          "#d97706",
+          "#f59e0b",
+          "#fcd34d",
+          "#fef3c7",
+          "#fffbeb"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The single panel headline on the landing; 2.15rem on phones, 3rem from 640px, 3.9rem from 1024px; balanced."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section heads and page titles, 1.5rem on phones; always sits on a 2px ink rule."
+      },
+      "hall-code": {
+        "displayName": "Hall Code",
+        "purpose": "Single letter A–K, orange on a 24px ink block."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Hall names, posting titles, field names; underline on hover."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Explanatory copy, max ~65ch."
+      },
+      "body-lead": {
+        "displayName": "Body Lead",
+        "purpose": "The panel's live-count proof line; counts bold and tabular."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Nav links, the You-are-here mark, counts under hall names."
+      },
+      "billing": {
+        "displayName": "Billing",
+        "purpose": "Employer names in directory rows, uppercase."
+      },
+      "agate": {
+        "displayName": "Agate",
+        "purpose": "Run-in billing of every exhibitor with its count."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Legend, tags (at 600), small meta."
+      }
+    },
+    "shadows": [],
+    "walls": [
+      {
+        "name": "wall",
+        "value": "2px solid #1b1b1b",
+        "purpose": "All structure: header base, plan box, section-head rules, band edges, footer."
+      },
+      {
+        "name": "shared-wall",
+        "value": "box-shadow: 0 0 0 1px #1b1b1b per room",
+        "purpose": "Neighbouring rooms meet in a 2px wall; plan box adds 1px inset padding."
+      },
+      {
+        "name": "corridor-wall",
+        "value": "2px dashed #1b1b1b (top only)",
+        "purpose": "Circulation space for postings that fit no hall."
+      },
+      {
+        "name": "row-divider",
+        "value": "1px solid rgba(27,27,27,.15)",
+        "purpose": "Between rows inside a list."
+      }
+    ],
+    "focus": {
+      "value": "outline: 2px solid #1b1b1b; outline-offset: 2px",
+      "purpose": "Global :focus-visible on every interactive element."
+    },
+    "browser": {
+      "selection": "background #ffa31a; color #1b1b1b",
+      "scrollbar": "#1b1b1b on #f4f4f1",
+      "caret": "#9a4f00",
+      "underlineOffset": "0.2em"
+    },
+    "motion": [
+      {
+        "name": "ease-ink",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Expo ease-out for the booth ink-in."
+      },
+      {
+        "name": "booth-ink-in",
+        "value": "opacity 0.4 → booth level, 900ms ease-ink, both",
+        "purpose": "Booths ink in once on load; they start visible so nothing waits on it."
+      },
+      {
+        "name": "booth-stagger",
+        "value": "9ms per booth; hall offset 12 booths per hall index",
+        "purpose": "Fills the plan largest hall first."
+      },
+      {
+        "name": "state-color",
+        "value": "150ms cubic-bezier(0.4, 0, 0.2, 1) on color/background",
+        "purpose": "Hover washes on nav, buttons, rooms and rows."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "@media (prefers-reduced-motion: reduce) { .booth { animation: none } }",
+        "purpose": "Booth ink-in is off under reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ],
+    "layout": {
+      "container": "72rem",
+      "header": "56px"
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ink slab with white type and an arrow; the one action per region, label carries the live count.",
+      "html": "<button class=\"ds-btn-primary\">Search 2,054 postings <svg viewBox=\"0 0 20 20\" fill=\"currentColor\" aria-hidden=\"true\" width=\"16\" height=\"16\"><path fill-rule=\"evenodd\" d=\"M3 10a.75.75 0 0 1 .75-.75h10.64l-3.22-3.22a.75.75 0 1 1 1.06-1.06l4.5 4.5a.75.75 0 0 1 0 1.06l-4.5 4.5a.75.75 0 1 1-1.06-1.06l3.22-3.22H3.75A.75.75 0 0 1 3 10Z\" clip-rule=\"evenodd\"/></svg></button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;gap:8px;background:#1b1b1b;color:#fff;font-family:Archivo, system-ui, sans-serif;font-size:1rem;font-weight:600;padding:10px 20px;border:none;border-radius:2px;cursor:pointer;transition:background-color 150ms cubic-bezier(0.4,0,0.2,1);} .ds-btn-primary:hover{background:#000;} .ds-btn-primary:focus-visible{outline:2px solid #1b1b1b;outline-offset:2px;}"
+    },
+    {
+      "name": "Site Navigation",
+      "kind": "nav",
+      "refersTo": "nav-link-active",
+      "description": "Paper signpost bar with a 2px ink base; the current page keeps an orange tag.",
+      "html": "<header class=\"ds-nav\"><a class=\"ds-nav-logo\" href=\"#\"><svg viewBox=\"0 0 32 32\" width=\"25\" height=\"25\" aria-hidden=\"true\"><rect width=\"32\" height=\"32\" rx=\"8\" fill=\"#ffa31a\"/><path d=\"M18 8v10.5a5 5 0 0 1-10 0\" fill=\"none\" stroke=\"#1b1b1b\" stroke-width=\"3.5\" stroke-linecap=\"round\"/><circle cx=\"23.5\" cy=\"9\" r=\"2.5\" fill=\"#1b1b1b\"/></svg><span>Job<span class=\"ds-nav-hub\">Hub</span></span></a><nav class=\"ds-nav-links\"><a class=\"ds-nav-link is-active\" aria-current=\"page\" href=\"#\">Hall plan</a><a class=\"ds-nav-link\" href=\"#\">Directory</a><a class=\"ds-nav-link\" href=\"#\">Exhibitors</a></nav><p class=\"ds-nav-date\">Updated Dec 4</p></header>",
+      "css": ".ds-nav{display:flex;align-items:center;gap:24px;height:56px;padding:0 32px;background:#f4f4f1;border-bottom:2px solid #1b1b1b;font-family:Archivo, system-ui, sans-serif;color:#1b1b1b;} .ds-nav-logo{display:inline-flex;align-items:center;gap:8px;font-size:1.25rem;font-weight:700;letter-spacing:-.025em;color:#1b1b1b;text-decoration:none;border-radius:2px;} .ds-nav-hub{color:#9a4f00;} .ds-nav-links{display:flex;gap:8px;} .ds-nav-link{display:inline-block;padding:4px 8px;border-radius:2px;font-size:.875rem;font-weight:600;color:#1b1b1b;text-decoration:none;transition:background-color 150ms cubic-bezier(0.4,0,0.2,1);} .ds-nav-link:hover{background:rgba(27,27,27,.06);} .ds-nav-link.is-active{background:#ffa31a;} .ds-nav-link:focus-visible,.ds-nav-logo:focus-visible{outline:2px solid #1b1b1b;outline-offset:2px;} .ds-nav-date{margin:0 0 0 auto;font-size:.875rem;color:#57534e;}"
+    },
+    {
+      "name": "Search Entrance",
+      "kind": "input",
+      "refersTo": "input-search",
+      "description": "The You-are-here band of the plan box: mark, paper input with a 2px ink border, primary button.",
+      "html": "<form class=\"ds-entrance\" role=\"search\" onsubmit=\"return false\"><span class=\"ds-here\"><span class=\"ds-here-dot\"></span>You are here</span><input class=\"ds-input-search\" type=\"search\" placeholder=\"Title, company, city or skill\" aria-label=\"Search postings\"><button class=\"ds-entrance-btn\">Search 2,054 postings <svg viewBox=\"0 0 20 20\" fill=\"currentColor\" aria-hidden=\"true\" width=\"16\" height=\"16\"><path fill-rule=\"evenodd\" d=\"M3 10a.75.75 0 0 1 .75-.75h10.64l-3.22-3.22a.75.75 0 1 1 1.06-1.06l4.5 4.5a.75.75 0 0 1 0 1.06l-4.5 4.5a.75.75 0 1 1-1.06-1.06l3.22-3.22H3.75A.75.75 0 0 1 3 10Z\" clip-rule=\"evenodd\"/></svg></button></form>",
+      "css": ".ds-entrance{display:flex;align-items:center;gap:12px;padding:16px;background:#ffa31a;border:2px solid #1b1b1b;font-family:Archivo, system-ui, sans-serif;color:#1b1b1b;} .ds-here{display:flex;align-items:center;gap:8px;width:128px;flex-shrink:0;font-size:.875rem;font-weight:600;} .ds-here-dot{position:relative;width:12px;height:12px;border-radius:50%;background:#1b1b1b;box-shadow:0 0 0 4px #ffa31a,0 0 0 6px rgba(27,27,27,.4);} .ds-input-search{flex:1;min-width:0;padding:10px 12px;border:2px solid #1b1b1b;border-radius:2px;background:#f4f4f1;color:#1b1b1b;font:inherit;font-size:1rem;caret-color:#9a4f00;} .ds-input-search::placeholder{color:#57534e;} .ds-input-search:focus{background:#fff;} .ds-input-search:focus-visible{outline:2px solid #1b1b1b;outline-offset:2px;} .ds-entrance-btn{display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border:none;border-radius:2px;background:#1b1b1b;color:#fff;font:inherit;font-weight:600;cursor:pointer;transition:background-color 150ms cubic-bezier(0.4,0,0.2,1);} .ds-entrance-btn:hover{background:#000;} .ds-entrance-btn:focus-visible{outline:2px solid #1b1b1b;outline-offset:2px;}"
+    },
+    {
+      "name": "Master's Welcome Tag",
+      "kind": "chip",
+      "refersTo": "tag-masters",
+      "description": "Eligibility verdict: a Master's student may apply. Shown only when the posting is clear.",
+      "html": "<span class=\"ds-tag-masters\">Master’s welcome</span>",
+      "css": ".ds-tag-masters{display:inline-block;padding:2px 8px;border-radius:2px;background:#ecfdf5;color:#064e3b;box-shadow:inset 0 0 0 1px #6ee7b7;font-family:Archivo, system-ui, sans-serif;font-size:.75rem;font-weight:600;line-height:1rem;}"
+    },
+    {
+      "name": "Co-op Required Tag",
+      "kind": "chip",
+      "refersTo": "tag-coop",
+      "description": "Eligibility verdict: only students in a school co-op program may apply.",
+      "html": "<span class=\"ds-tag-coop\">Co-op program required</span>",
+      "css": ".ds-tag-coop{display:inline-block;padding:2px 8px;border-radius:2px;background:#fffbeb;color:#78350f;box-shadow:inset 0 0 0 1px #fcd34d;font-family:Archivo, system-ui, sans-serif;font-size:.75rem;font-weight:600;line-height:1rem;}"
+    },
+    {
+      "name": "Floor Plan",
+      "kind": "custom",
+      "refersTo": "hall-room",
+      "description": "Signature: ruled hall rooms sized by count, sharing 2px walls, booths inked by freshness, a dashed corridor and the legend.",
+      "html": "<div class=\"ds-plan\"><ul class=\"ds-rooms\"><li class=\"ds-room\" style=\"flex:274 1 9.5rem\"><a href=\"#\"><span class=\"ds-room-head\"><span class=\"ds-code\">A</span><span><span class=\"ds-room-name\">Software / Web</span><span class=\"ds-room-count\">274 postings</span></span></span><span class=\"ds-booths\"><span class=\"ds-booth\" style=\"opacity:1;animation-delay:0ms\"></span><span class=\"ds-booth\" style=\"opacity:1;animation-delay:9ms\"></span><span class=\"ds-booth\" style=\"opacity:1;animation-delay:18ms\"></span><span class=\"ds-booth\" style=\"opacity:0.6;animation-delay:27ms\"></span><span class=\"ds-booth\" style=\"opacity:0.6;animation-delay:36ms\"></span><span class=\"ds-booth\" style=\"opacity:0.6;animation-delay:45ms\"></span><span class=\"ds-booth\" style=\"opacity:0.6;animation-delay:54ms\"></span><span class=\"ds-booth\" style=\"opacity:0.25;animation-delay:63ms\"></span><span class=\"ds-booth\" style=\"opacity:0.25;animation-delay:72ms\"></span><span class=\"ds-booth\" style=\"opacity:0.25;animation-delay:81ms\"></span><span class=\"ds-booth\" style=\"opacity:0.25;animation-delay:90ms\"></span><span class=\"ds-booth\" style=\"opacity:0.25;animation-delay:99ms\"></span><span class=\"ds-booth\" style=\"opacity:0.25;animation-delay:108ms\"></span><span class=\"ds-booth\" style=\"opacity:0.25;animation-delay:117ms\"></span></span></a></li><li class=\"ds-room\" style=\"flex:180 1 9.5rem\"><a href=\"#\"><span class=\"ds-room-head\"><span class=\"ds-code\">B</span><span><span class=\"ds-room-name\">Data</span><span class=\"ds-room-count\">180 postings</span></span></span><span class=\"ds-booths\"><span class=\"ds-booth\" style=\"opacity:1;animation-delay:0ms\"></span><span class=\"ds-booth\" style=\"opacity:0.6;animation-delay:9ms\"></span><span class=\"ds-booth\" style=\"opacity:0.6;animation-delay:18ms\"></span><span class=\"ds-booth\" style=\"opacity:0.6;animation-delay:27ms\"></span><span class=\"ds-booth\" style=\"opacity:0.25;animation-delay:36ms\"></span><span class=\"ds-booth\" style=\"opacity:0.25;animation-delay:45ms\"></span><span class=\"ds-booth\" style=\"opacity:0.25;animation-delay:54ms\"></span><span class=\"ds-booth\" style=\"opacity:0.25;animation-delay:63ms\"></span><span class=\"ds-booth\" style=\"opacity:0.25;animation-delay:72ms\"></span></span></a></li><li class=\"ds-room\" style=\"flex:96 1 9.5rem\"><a href=\"#\"><span class=\"ds-room-head\"><span class=\"ds-code\">C</span><span><span class=\"ds-room-name\">IT / Network</span><span class=\"ds-room-count\">96 postings</span></span></span><span class=\"ds-booths\"><span class=\"ds-booth\" style=\"opacity:1;animation-delay:0ms\"></span><span class=\"ds-booth\" style=\"opacity:0.6;animation-delay:9ms\"></span><span class=\"ds-booth\" style=\"opacity:0.25;animation-delay:18ms\"></span><span class=\"ds-booth\" style=\"opacity:0.25;animation-delay:27ms\"></span><span class=\"ds-booth\" style=\"opacity:0.25;animation-delay:36ms\"></span></span></a></li></ul><div class=\"ds-corridor\"><p><b>Corridor: other roles</b> 120 postings, found by search</p><span class=\"ds-booths\"><span class=\"ds-booth\" style=\"opacity:0.6;animation-delay:0ms\"></span><span class=\"ds-booth\" style=\"opacity:0.25;animation-delay:9ms\"></span><span class=\"ds-booth\" style=\"opacity:0.25;animation-delay:18ms\"></span><span class=\"ds-booth\" style=\"opacity:0.25;animation-delay:27ms\"></span><span class=\"ds-booth\" style=\"opacity:0.25;animation-delay:36ms\"></span><span class=\"ds-booth\" style=\"opacity:0.25;animation-delay:45ms\"></span></span></div><div class=\"ds-legend\"><span><span class=\"ds-booth\" style=\"animation:none\"></span> 10 postings</span><span><span class=\"ds-booth\" style=\"opacity:.25;animation:none\"></span><span class=\"ds-booth\" style=\"opacity:.6;animation:none\"></span><span class=\"ds-booth\" style=\"animation:none\"></span> Older to newer</span></div></div>",
+      "css": ".ds-plan{border:2px solid #1b1b1b;background:#ffa31a;color:#1b1b1b;font-family:Archivo, system-ui, sans-serif;} .ds-rooms{display:flex;flex-wrap:wrap;margin:0;padding:1px;list-style:none;} .ds-room{box-shadow:0 0 0 1px #1b1b1b;} .ds-room a{display:flex;flex-direction:column;gap:12px;height:100%;padding:12px;color:inherit;text-decoration:none;transition:background-color 150ms cubic-bezier(0.4,0,0.2,1);} .ds-room a:hover,.ds-room a:focus-visible{background:rgba(27,27,27,.07);} .ds-room a:hover .ds-room-name{text-decoration:underline;text-underline-offset:.2em;} .ds-room a:focus-visible{outline:2px solid #1b1b1b;outline-offset:2px;} .ds-room-head{display:flex;align-items:flex-start;gap:8px;} .ds-code{display:grid;place-items:center;width:24px;height:24px;flex-shrink:0;background:#1b1b1b;color:#ffa31a;font-family:Archivo, system-ui, sans-serif;font-size:.75rem;font-weight:800;font-stretch:125%;letter-spacing:-.01em;} .ds-room-name{display:block;font-weight:600;line-height:1.25;} .ds-room-count{font-size:.875rem;font-variant-numeric:tabular-nums;} .ds-booths{display:flex;flex-wrap:wrap;gap:4px;} .ds-booth{display:inline-block;width:10px;height:10px;background:#1b1b1b;animation:ds-ink 900ms cubic-bezier(0.16,1,0.3,1) both;} @keyframes ds-ink{from{opacity:.4}} @media (prefers-reduced-motion: reduce){.ds-booth{animation:none}} .ds-corridor{display:flex;align-items:center;gap:16px;padding:12px 16px;border-top:2px dashed #1b1b1b;font-size:.875rem;} .ds-corridor p{margin:0;} .ds-legend{display:flex;gap:20px;padding:10px 16px;border-top:2px solid #1b1b1b;font-size:.75rem;font-weight:500;} .ds-legend>span{display:flex;align-items:center;gap:2px;}"
+    },
+    {
+      "name": "Directory Row",
+      "kind": "card",
+      "refersTo": "hall-room",
+      "description": "A posting set like a fair-booklet entry: hall code, billed employer, title and meta, verdict tags; 1px 15% ink dividers.",
+      "html": "<ol class=\"ds-rows\"><li><a class=\"ds-row\" href=\"#\"><span class=\"ds-code\">A</span><span class=\"ds-bill\">Capital One</span><span><span class=\"ds-row-title\">Intern, Financial Analyst · Summer 2027</span><span class=\"ds-row-meta\">Internship · Toronto · Summer · $27/hr</span></span><span class=\"ds-row-tags\"><span class=\"ds-tag\">Master’s welcome</span></span></a></li><li><a class=\"ds-row\" href=\"#\"><span class=\"ds-code\">B</span><span class=\"ds-bill\">Alstom</span><span><span class=\"ds-row-title\">Data Analyst Intern (Winter 2027)</span><span class=\"ds-row-meta\">Co-op · Montréal · Winter</span></span><span class=\"ds-row-tags\"></span></a></li></ol>",
+      "css": ".ds-rows{margin:0;padding:0;list-style:none;background:#f4f4f1;border-top:2px solid #1b1b1b;font-family:Archivo, system-ui, sans-serif;color:#1b1b1b;} .ds-rows li+li{border-top:1px solid rgba(27,27,27,.15);} .ds-row{display:grid;grid-template-columns:1.5rem minmax(0,13rem) minmax(0,1fr) auto;align-items:baseline;gap:4px 20px;padding:16px 0;color:inherit;text-decoration:none;} .ds-row:hover .ds-row-title{text-decoration:underline;text-underline-offset:.2em;} .ds-row:focus-visible{outline:2px solid #1b1b1b;outline-offset:2px;} .ds-code{display:grid;place-items:center;width:24px;height:24px;flex-shrink:0;background:#1b1b1b;color:#ffa31a;font-family:Archivo, system-ui, sans-serif;font-size:.75rem;font-weight:800;font-stretch:125%;letter-spacing:-.01em;} .ds-code{align-self:start;} .ds-bill{font-size:.875rem;font-weight:700;text-transform:uppercase;letter-spacing:.025em;} .ds-row-title{font-weight:600;} .ds-row-meta{display:block;margin-top:4px;font-size:.875rem;color:#57534e;} .ds-row-tags{display:flex;gap:6px;} .ds-tag{padding:2px 8px;border-radius:2px;background:#ecfdf5;color:#064e3b;box-shadow:inset 0 0 0 1px #6ee7b7;font-size:.75rem;font-weight:600;}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Fair That Never Closes",
+    "overview": "JobHub is set as the wayfinding of a career fair: the venue's \"you are here\" panel, a ruled floor plan of halls, and the printed exhibitor directory behind it. Signage orange owns whole regions the way a venue panel does; ink draws the plan in hard rules; neutral paper carries the printed pages. Nothing floats, nothing glows. Structure is drawn, not implied.\n\nDensity follows the printed fair booklet: rows of exhibitors, agate billing of every employer, counts set in tabular figures. Data is the decoration. Booths on the plan are a real unit (one square is ten postings) and their ink is a real reading (freshness), so the most graphic element on the page is also a chart. One family, Archivo, speaks in two voices: stretched and heavy for signage, normal width for everything you read.\n\nThe directory at `/jobs/` shares the header, ground and signage type, but its list, fields and chips still carry pre-world styling (soft 12px cards, pill toggles, an orange focus glow). Those are not the system; new work on that surface should move toward the walls, tags and radii recorded here.",
+    "keyCharacteristics": [
+      "Orange as a field, never a sliver: the plan panel and the active nav tag.",
+      "Ink 2px walls as the only structural device; no shadows, no cards floating on cards.",
+      "Archivo Expanded 800 for signage, Archivo normal width for reading.",
+      "Booths: 10px ink squares, 4px apart, inked 25/60/100% by freshness.",
+      "Square corners on structure, a 2px corner on controls and tags.",
+      "Live counts everywhere, in tabular figures; nothing hard-coded."
+    ],
+    "rules": [
+      {
+        "name": "The Panel Rule",
+        "body": "Signage orange owns whole regions or a whole tag; it never appears as a thin accent line, an icon tint, or orange text on a light ground. When orange must be read as text on white or paper, it is Orange Ink.",
+        "section": "colors"
+      },
+      {
+        "name": "The Verdict Colours Rule",
+        "body": "Emerald and amber mean exactly two eligibility answers, Master's welcome and co-op program required. They are never used for decoration, status, success or warning anywhere else.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Family Rule",
+        "body": "Every word is Archivo. Hierarchy comes from width (125% vs normal), weight and size, never from a second typeface.",
+        "section": "typography"
+      },
+      {
+        "name": "The Signage Rule",
+        "body": "The expanded heavy cut is for signs: the panel headline, section heads, page titles and hall codes. It is never used for running text, buttons or labels.",
+        "section": "typography"
+      },
+      {
+        "name": "The Booth Arithmetic Rule",
+        "body": "One booth is ten postings and its ink is freshness (25% older, 60% this week, 100% the last two days). Booths are never decorative filler, never resized, and always explained by the legend beside them.",
+        "section": "layout"
+      },
+      {
+        "name": "The Printed Plan Rule",
+        "body": "Nothing casts a shadow, blurs, or floats. If something needs to stand apart, draw a wall around it or change its ground.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Wall Rule",
+        "body": "All structure is drawn in ink at 2px. Shared walls are two 1px rings meeting; dashed is reserved for the corridor.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** fill whole regions with signage orange (#ffa31a) and set ink on it; use orange ink (#9a4f00) whenever orange must be read on white or paper.",
+      "**Do** draw structure with 2px ink rules, and let neighbouring rooms each draw a 1px ring so shared walls meet at 2px.",
+      "**Do** set headlines, section heads and hall codes in Archivo at 125% width, weight 800, -0.01em; set everything else in Archivo at normal width.",
+      "**Do** give controls and tags a 2px corner and keep walls, booths and hall codes square.",
+      "**Do** compute every count from the data and set it in tabular figures.",
+      "**Do** keep booths at 10px with a 4px gap, one booth per ten postings, inked 25/60/100% by freshness, with the legend beside them.",
+      "**Do** use the 2px ink outline offset 2px for focus on every interactive element.",
+      "**Do** switch the booth ink-in off under reduced motion."
+    ],
+    "donts": [
+      "**Don't** add shadows, blurs or floating cards; separate with a wall or a change of ground.",
+      "**Don't** use emerald or amber for anything except the two eligibility verdicts.",
+      "**Don't** set running text, buttons or labels in the expanded signage cut.",
+      "**Don't** introduce a second typeface; hierarchy comes from Archivo's width, weight and size.",
+      "**Don't** round controls past 2px or use pill shapes; the logo's rounded square belongs to the mark only.",
+      "**Don't** use dashed walls for anything but the corridor.",
+      "**Don't** use booth squares as decoration or at any other size.",
+      "**Don't** replace the ink focus outline with an orange glow ring."
+    ]
+  }
+}

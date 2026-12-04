@@ -1,13 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  balanceRows,
   daysAgo,
   EMPTY_FILTERS,
   filterJobs,
+  filtersFromSearch,
+  OTHER_HALL,
   parseFilters,
   parseJobs,
   provinceOf,
   shortDate,
+  summarize,
   type Job,
 } from '../lib/jobs.ts';
 
@@ -112,4 +116,61 @@ test('filterJobs combines search, province, role and date', () => {
   assert.deepEqual(ids({ role: 'IT / Network' }), [3]);
   assert.deepEqual(ids({ days: '7' }), [1, 3]);
   assert.deepEqual(ids({ province: 'BC', days: '7' }), []);
+});
+
+test('summarize groups halls by role and inks booths by freshness', () => {
+  const jobs = [
+    ...Array.from({ length: 12 }, (_, i) => job({ job_url: `s${i}`, date_posted: '2026-12-03' })),
+    job({ job_url: 'd1', title: 'Data Analyst Intern', company: 'Bank', date_posted: '2026-10-01', elig: 'open' }),
+    job({ job_url: 'o1', title: 'Archaeology Co-op Student', company: 'Bank', kind: 'Internship' }),
+  ];
+  const s = summarize(jobs, now);
+  assert.equal(s.total, 14);
+  assert.equal(s.masters, 1);
+  assert.equal(s.student, 1);
+  assert.equal(s.halls[0].role, 'Software / Web');
+  assert.equal(s.halls[0].count, 12);
+  assert.deepEqual(s.halls[0].booths, [2, 2]); // 12 postings -> two booths, both from the last 2 days
+  assert.deepEqual(s.halls.find((h) => h.role === 'Data')!.booths, [0]); // two months old
+  assert.equal(s.halls.find((h) => h.role === OTHER_HALL)!.count, 1);
+  assert.deepEqual(s.employers[0], ['Acme', 12]);
+});
+
+test('engineering halls keep software engineering out', () => {
+  const hall = (title: string) => summarize([job({ title })], now).halls[0].role;
+  assert.equal(hall('Electrical Engineering Intern-Winter 2027'), 'Hardware / Engineering');
+  assert.equal(hall('Engineering Intern- Melt Shop Operations'), 'Hardware / Engineering');
+  assert.equal(hall('Software Engineering Intern'), 'Software / Web');
+  assert.equal(hall('Summer Intern 2027 - Media & Brand Marketing Coordinator'), 'Business / Product');
+  assert.equal(hall('Archaeology Co-op Student'), OTHER_HALL);
+});
+
+test('balanceRows keeps row totals close so width tracks count', () => {
+  const rooms = [276, 263, 216, 206, 183, 165, 92, 80, 51].map((count, i) => ({ role: `r${i}`, count }));
+  const rows = balanceRows(rooms, 2);
+  const totals = rows.map((r) => r.reduce((s, x) => s + x.count, 0));
+  assert.equal(rows.flat().length, 9);
+  assert.ok(Math.abs(totals[0] - totals[1]) <= 51, `totals ${totals}`);
+  assert.deepEqual(
+    balanceRows(rooms, 5)
+      .map((r) => r.length)
+      .sort(),
+    [1, 2, 2, 2, 2],
+  );
+});
+
+test('the corridor is a role filter of its own', () => {
+  const jobs = [job({ job_url: 'a' }), job({ job_url: 'b', title: 'Archaeology Co-op Student' })];
+  const f = parseFilters(JSON.stringify({ role: OTHER_HALL }));
+  assert.deepEqual(
+    filterJobs(jobs, f, now).map((j) => j.job_url),
+    ['b'],
+  );
+});
+
+test('filtersFromSearch reads link filters and ignores a plain visit', () => {
+  assert.equal(filtersFromSearch(''), null);
+  assert.equal(filtersFromSearch('?utm=x'), null);
+  assert.deepEqual(filtersFromSearch('?role=Data&masters=1'), { ...EMPTY_FILTERS, role: 'Data', masters: '1' });
+  assert.deepEqual(filtersFromSearch('?role=Nope&q=rust'), { ...EMPTY_FILTERS, q: 'rust' }); // unknown role dropped
 });
