@@ -4,7 +4,7 @@
   "engines": {
     "npm": "This project only supports yarn",
     "yarn": ">=1.13.0",
-    "node": ">=18"
+    "node": ">=22.18"
   },
   "private": true,
   "scripts": {
@@ -12,12 +12,12 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "node --test \"tests/**/*.test.ts\"",
+    "format": "prettier --write ."
   },
   "dependencies": {
-    "axios": "^1.6.3",
-    "marked": "^11.1.1",
-    "next": "14.0.4",
+    "next": "14.2.35",
     "react": "^18",
     "react-dom": "^18"
   },
@@ -27,9 +27,11 @@
     "@types/react-dom": "^18",
     "autoprefixer": "^10.0.1",
     "eslint": "^8",
-    "eslint-config-next": "14.0.4",
+    "eslint-config-next": "14.2.35",
     "postcss": "^8",
     "tailwindcss": "^3.3.0",
-    "typescript": "^5"
+    "typescript": "^5",
+    "prettier": "^3.3.3",
+    "prettier-plugin-tailwindcss": "^0.6.8"
   }
 }

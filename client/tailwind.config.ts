@@ -10,6 +10,7 @@ const config: Config = {
     extend: {
       colors: {
         'custom-orange': '#ffa31a',
+        'custom-orange-ink': '#9a4f00', // orange that passes 4.5:1 on white
         'custom-gray': '#808080',
         'custom-dark-gray': '#292929',
         'custom-black': '#1b1b1b',
