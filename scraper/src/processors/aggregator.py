@@ -9,7 +9,8 @@ COLUMNS = [
     "kind", "mode", "pay", "season", "months", "stack", "reqs", "scraped",
 ]
 MAX_AGE_DAYS = 7  # default; main.py reads MAX_AGE_DAYS from the env
-SUFFIX = r"[\s,]+(limited|ltd|inc|corp|corporation|llc|co)\.?$"
+# Trailing words that vary between boards for one employer ("L3Harris" vs "L3Harris Technologies").
+SUFFIX = r"([\s,]+(limited|ltd|inc|corp|corporation|llc|co|company|technologies|technology|group|canada|holdings)\.?)+$"
 
 
 def clean(df: pd.DataFrame) -> pd.DataFrame:

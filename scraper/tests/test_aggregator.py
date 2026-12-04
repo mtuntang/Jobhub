@@ -27,10 +27,12 @@ class CleanTest(unittest.TestCase):
             job("c", "Data Intern", None),
             job("d", "Co-op", "Coke Bottling Limited"),
             job("e", "Co-op", "Coke Bottling"),
+            job("f", "Embedded Intern", "L3Harris"),
+            job("g", "Embedded Intern", "L3Harris Technologies Canada Inc."),
             job(None, "No URL", "Z"),
         ])
         out = clean(df)
-        self.assertEqual(list(out["job_url"]), ["a", "c", "d"])
+        self.assertEqual(list(out["job_url"]), ["a", "c", "d", "f"])
         self.assertEqual(list(out.columns), COLUMNS)
 
 

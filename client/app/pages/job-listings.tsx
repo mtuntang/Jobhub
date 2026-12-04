@@ -57,8 +57,8 @@ export default function JobListings({ jobs, state, onRetry, onBack }: JobListing
           Pay, stack and requirements are read from each posting automatically. Check the listing before you apply.
         </p>
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_repeat(4,1fr)]">
-          <label className="relative block sm:col-span-2 lg:col-span-1">
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="relative block sm:col-span-2 lg:col-span-4">
             <span className="sr-only">Search</span>
             <svg
               viewBox="0 0 20 20"
