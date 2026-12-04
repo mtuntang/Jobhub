@@ -25,7 +25,8 @@ SITE_NAMES = env_list("SITE_NAMES", "indeed,glassdoor")
 LOCATION = os.getenv("LOCATION", "Canada")
 RESULTS_WANTED = int(os.getenv("RESULTS_WANTED", "15"))
 COUNTRY_INDEED = os.getenv("COUNTRY_INDEED", "Canada")
-HOURS_OLD = int(os.getenv("HOURS_OLD", "720"))  # merge drops anything older than 30 days anyway
+MAX_AGE_DAYS = int(os.getenv("MAX_AGE_DAYS", "7"))  # jobs posted earlier are pruned from jobs.json
+HOURS_OLD = int(os.getenv("HOURS_OLD", str(MAX_AGE_DAYS * 24)))  # no point fetching what gets pruned
 OFFSET = int(os.getenv("OFFSET", "0"))
 PROXIES = env_list("PROXIES") or None
 S3_BUCKET_NAME = os.getenv("S3_BUCKET_NAME")
@@ -107,14 +108,16 @@ def main() -> int:
     s3 = boto3.client("s3") if S3_BUCKET_NAME else None
     old, etag = load(s3)
     today = date.today()
-    rows = merge(enrich(pd.concat(frames, ignore_index=True), today.isoformat()), old, today)
+    rows = merge(enrich(pd.concat(frames, ignore_index=True), today.isoformat()), old, today, MAX_AGE_DAYS)
     if not rows:
         print("Nothing left after filtering; keeping the published file.")
         return 1
 
     save(s3, rows, etag)
     target = f"s3://{S3_BUCKET_NAME}/{JOBS_KEY}" if s3 else LOCAL_PATH
-    print(f"Published {len(rows)} jobs (was {len(old)}) to {target}")
+    kept = {r["job_url"] for r in rows}
+    pruned = sum(1 for r in old if r.get("job_url") not in kept)
+    print(f"Published {len(rows)} jobs (was {len(old)}, pruned {pruned} older than {MAX_AGE_DAYS} days) to {target}")
     return 0
 
 

@@ -8,7 +8,7 @@ COLUMNS = [
     "title", "company", "location", "date_posted", "job_url",
     "kind", "mode", "pay", "season", "months", "stack", "reqs", "scraped",
 ]
-MAX_AGE_DAYS = 30
+MAX_AGE_DAYS = 7  # default; main.py reads MAX_AGE_DAYS from the env
 SUFFIX = r"[\s,]+(limited|ltd|inc|corp|corporation|llc|co)\.?$"
 
 
@@ -22,14 +22,17 @@ def clean(df: pd.DataFrame) -> pd.DataFrame:
     return df.reindex(columns=COLUMNS)
 
 
-def merge(new: pd.DataFrame, old: list[dict], today: date) -> list[dict]:
-    """New scrape + the published list -> deduped Canadian jobs from the last 30 days, newest first."""
+def merge(new: pd.DataFrame, old: list[dict], today: date, max_age_days: int = MAX_AGE_DAYS) -> list[dict]:
+    """New scrape + the published list -> deduped Canadian jobs posted in the last max_age_days, newest first.
+
+    This is also the prune: anything older is left out of the file that gets uploaded.
+    """
     # New rows go first so their copy wins the dedupe.
     df = clean(pd.concat([new, pd.DataFrame(old, columns=COLUMNS)], ignore_index=True))
     posted = pd.to_datetime(df["date_posted"].astype(str).str[:10], format="%Y-%m-%d", errors="coerce")
     # Glassdoor dates are UTC, so a job can look posted "tomorrow"; never later than the scrape.
     posted = posted.clip(upper=pd.Timestamp(today))
-    cutoff = pd.Timestamp(today - timedelta(days=MAX_AGE_DAYS))
+    cutoff = pd.Timestamp(today - timedelta(days=max_age_days))
     keep = (posted >= cutoff) & df["location"].str.contains("Canada", na=False)
     df = df[keep].assign(date_posted=posted[keep].dt.strftime("%Y-%m-%d"))
     df = df.sort_values("date_posted", ascending=False, kind="stable")
