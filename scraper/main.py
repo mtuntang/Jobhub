@@ -1,78 +1,84 @@
 import os
+import sys
 from datetime import datetime
-from src.jobspy import scrape_jobs
-from s3.s3_helpers import upload_to_s3
-from src.processors.aggregator import aggregate_csv_files
+
+import boto3
 from dotenv import load_dotenv
+from jobspy import scrape_jobs
+
+from src.processors.aggregator import aggregate_csv_files
+
 load_dotenv()
 
-# Helper function to convert string to boolean
-def str_to_bool(s):
-    return s.lower() == 'true' if s else False
 
-# Parse SEARCH_TERMS
-SEARCH_TERMS = os.getenv('SEARCH_TERMS', '').split(',')
+def env_list(name: str, default: str = "") -> list[str]:
+    return [v.strip() for v in os.getenv(name, default).split(",") if v.strip()]
 
-# Construct SCRAPER_SETTINGS from environment variables
-SCRAPER_SETTINGS = {
-    'site_names': os.getenv('SITE_NAMES', '').split(','),
-    'location': os.getenv('LOCATION', 'Canada'),
-    'results_wanted': int(os.getenv('RESULTS_WANTED', '15')),
-    'country_indeed': os.getenv('COUNTRY_INDEED', 'Canada'),
-    'hyperlinks': str_to_bool(os.getenv('HYPERLINKS')),
-    'proxy': os.getenv('PROXY', None),
-    'offset': int(os.getenv('OFFSET', '0'))
-}
 
-def setup_data_directory(base_path: str, sub_path: str) -> str:
-    data_dir = os.path.join(base_path, sub_path)
-    os.makedirs(data_dir, exist_ok=True)
-    return data_dir
+SEARCH_TERMS = env_list("SEARCH_TERMS", "Software Engineer Co-op")
+# LinkedIn needs PROXIES (429 without them); ZipRecruiter is US-only.
+SITE_NAMES = env_list("SITE_NAMES", "indeed,glassdoor")
+LOCATION = os.getenv("LOCATION", "Canada")
+RESULTS_WANTED = int(os.getenv("RESULTS_WANTED", "15"))
+COUNTRY_INDEED = os.getenv("COUNTRY_INDEED", "Canada")
+HOURS_OLD = int(os.getenv("HOURS_OLD", "720"))  # Glue drops anything older than 30 days anyway
+OFFSET = int(os.getenv("OFFSET", "0"))
+PROXIES = env_list("PROXIES") or None
+S3_BUCKET_NAME = os.getenv("S3_BUCKET_NAME")
 
-def run_scraper(site_names, search_term, location, results_wanted, country, output_path):
-    jobs = scrape_jobs(
-        site_name=site_names,
-        search_term=search_term,
-        location=location,
-        results_wanted=results_wanted,
-        country_indeed=country
-    )
-    jobs.to_csv(output_path, index=False)
-    print(f"Found {len(jobs)} jobs for '{search_term}', saved to {output_path}")
 
-def upload_data_to_s3(bucket_name, s3_key, data_path):
-    if bucket_name:
-        upload_to_s3(bucket_name, s3_key, data_path)
-        print(f"Jobs uploaded to S3 bucket {bucket_name} at {s3_key}")
-    else:
-        print("S3 bucket name is not set in .env file.")
-        
-def main():
-    current_dir = os.path.dirname(os.path.abspath(__file__))
-    individual_run_dir = setup_data_directory(current_dir, 'data/individual_run')
-    aggregated_dir = setup_data_directory(current_dir, 'data/aggregated')
+def scrape_term(term: str, out_dir: str) -> int:
+    """Scrape one term site by site, so one blocked site doesn't sink the run."""
+    total = 0
+    slug = term.replace(" ", "_").lower()
+    stamp = datetime.now().strftime("%Y%m%dT%H%M%S")
+    for site in SITE_NAMES:
+        try:
+            jobs = scrape_jobs(
+                site_name=[site],
+                search_term=term,
+                location=LOCATION,
+                results_wanted=RESULTS_WANTED,
+                country_indeed=COUNTRY_INDEED,
+                hours_old=HOURS_OLD,
+                offset=OFFSET,
+                proxies=PROXIES,
+                verbose=0,
+            )
+        except Exception as e:
+            print(f"  {site}: failed ({type(e).__name__}: {e})")
+            continue
+        print(f"  {site}: {len(jobs)} jobs")
+        if len(jobs):
+            jobs.to_csv(os.path.join(out_dir, f"jobs_{slug}_{site}_{stamp}.csv"), index=False)
+            total += len(jobs)
+    return total
 
-    search_terms = SEARCH_TERMS 
-    site_names = SCRAPER_SETTINGS['site_names']
-    location = SCRAPER_SETTINGS['location']
-    results_wanted = SCRAPER_SETTINGS['results_wanted']
-    country = SCRAPER_SETTINGS['country_indeed'] # Indeed only 
-        
-    for term in search_terms:
-        timestamp = datetime.now().strftime('%Y%m%dT%H%M%S')  # Compact timestamp
-        term_filename = term.replace(" ", "_").lower()
-        csv_filename = f'jobs_{term_filename}_{timestamp}.csv'
-        jobs_csv_path = os.path.join(individual_run_dir, csv_filename)
-        
-        run_scraper(site_names, term, location, results_wanted, country, jobs_csv_path)
-    
-    aggregated_file_path = aggregate_csv_files(individual_run_dir, aggregated_dir)
-    
-    date_prefix = datetime.now().strftime('%Y/%m/%d')  # S3 prefix in 'YYYY/MM/DD' format
-    s3_key_aggregated = f"{date_prefix}/aggregated_jobs.csv"
-    upload_data_to_s3(os.getenv('S3_BUCKET_NAME'), s3_key_aggregated, aggregated_file_path)
+
+def main() -> int:
+    here = os.path.dirname(os.path.abspath(__file__))
+    run_dir = os.path.join(here, "data", "individual_run")
+    agg_dir = os.path.join(here, "data", "aggregated")
+    os.makedirs(run_dir, exist_ok=True)
+
+    for term in SEARCH_TERMS:
+        print(f"Scraping '{term}'")
+        scrape_term(term, run_dir)
+
+    aggregated = aggregate_csv_files(run_dir, agg_dir)
+    if not aggregated:
+        print("No jobs scraped; nothing to upload.")
+        return 1  # non-zero so a scheduled run shows up as failed
+
+    if not S3_BUCKET_NAME:
+        print("S3_BUCKET_NAME not set; skipping upload.")
+        return 0
+    # The S3 put event triggers ProcessAggregatedJobsCsv -> Glue -> RDS.
+    key = f"{datetime.now():%Y/%m/%d}/aggregated_jobs.csv"
+    boto3.client("s3").upload_file(aggregated, S3_BUCKET_NAME, key)
+    print(f"Uploaded to s3://{S3_BUCKET_NAME}/{key}")
+    return 0
+
 
 if __name__ == "__main__":
-    print("Starting the scraping process...")
-    main()
-    print("Scraping process completed.")
+    sys.exit(main())
