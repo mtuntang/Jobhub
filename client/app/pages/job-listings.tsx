@@ -8,6 +8,7 @@ import {
   filterJobs,
   PROVINCES,
   ROLES,
+  shortDate,
   type Filters,
   type Job,
   type LoadState,
@@ -48,6 +49,9 @@ export default function JobListings({ jobs, state, onRetry, onBack }: JobListing
       <main className="mx-auto max-w-5xl px-4 pb-16 pt-8">
         <h1 className="text-3xl font-bold tracking-tight">Job listings</h1>
         <p className="mt-1 text-stone-600">Co-op and internship roles across Canada, newest first.</p>
+        <p className="mt-1 max-w-prose text-sm text-stone-500">
+          Pay, stack and requirements are read from each posting automatically. Check the listing before you apply.
+        </p>
 
         <div className="mt-6 grid gap-3 md:grid-cols-[2fr_1fr_1fr_1fr]">
           <label className="relative block">
@@ -68,7 +72,7 @@ export default function JobListings({ jobs, state, onRetry, onBack }: JobListing
               type="search"
               value={filters.q}
               onChange={update('q')}
-              placeholder="Search title, company or city"
+              placeholder="Search title, company, city or skill"
               className={`${fieldClass} pl-10`}
             />
           </label>
@@ -114,7 +118,7 @@ export default function JobListings({ jobs, state, onRetry, onBack }: JobListing
           </Notice>
         )}
         {state === 'ready' && jobs.length === 0 && (
-          <Notice title="No jobs yet">The scraper hasn’t loaded any listings into the database.</Notice>
+          <Notice title="No jobs yet">No listings have been published yet.</Notice>
         )}
         {state === 'ready' && jobs.length > 0 && filtered.length === 0 && (
           <Notice title="No jobs match these filters">
@@ -128,43 +132,32 @@ export default function JobListings({ jobs, state, onRetry, onBack }: JobListing
         {state === 'ready' && filtered.length > 0 && (
           <ul className="mt-3 divide-y divide-stone-200 overflow-hidden rounded-xl border border-stone-200 bg-white">
             {filtered.slice(0, visible).map((job) => (
-              <li key={job.job_url} className="flex items-center">
+              <li key={job.job_url} className="flex items-start">
                 <a
                   href={job.job_url}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => markClicked(job.job_url, true)}
-                  onAuxClick={() => markClicked(job.job_url, true)}
-                  className="group flex min-w-0 flex-1 items-center gap-4 py-4 pl-4 pr-2 transition-colors hover:bg-orange-50 focus-visible:bg-orange-50"
+                  onAuxClick={(e) => e.button === 1 && markClicked(job.job_url, true)}
+                  className="group min-w-0 flex-1 py-4 pl-4 pr-2 transition-colors hover:bg-orange-50/60 focus-visible:bg-orange-50/60"
                 >
-                  <DateBadge date={job.date_posted} />
-                  <div className="min-w-0 flex-1">
-                    <h2
-                      className={`font-semibold group-hover:text-custom-orange-ink ${clicked.has(job.job_url) ? 'text-stone-600' : ''}`}
-                    >
-                      {job.title}
-                      {clicked.has(job.job_url) && (
-                        <span className="ml-2 rounded bg-stone-100 px-1.5 py-0.5 align-middle text-xs font-medium text-stone-600">
-                          Viewed
-                        </span>
-                      )}
-                    </h2>
-                    <p className="truncate text-stone-600">{[job.company, job.location].filter(Boolean).join(' · ')}</p>
-                  </div>
-                  <svg
-                    viewBox="0 0 20 20"
-                    fill="currentColor"
-                    aria-hidden="true"
-                    className="hidden h-4 w-4 shrink-0 text-stone-500 group-hover:text-custom-orange-ink sm:block"
+                  <h2
+                    className={`font-semibold group-hover:text-custom-orange-ink ${clicked.has(job.job_url) ? 'text-stone-600' : ''}`}
                   >
-                    <path d="M11 3a1 1 0 1 0 0 2h2.59l-6.3 6.29a1 1 0 1 0 1.42 1.42L15 6.41V9a1 1 0 1 0 2 0V4a1 1 0 0 0-1-1h-5Z" />
-                    <path d="M5 5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-3a1 1 0 1 0-2 0v3H5V7h3a1 1 0 0 0 0-2H5Z" />
-                  </svg>
-                  <span className="sr-only">(opens in a new tab)</span>
+                    {job.title}
+                    {clicked.has(job.job_url) && (
+                      <span className="ml-2 rounded bg-stone-100 px-1.5 py-0.5 align-middle text-xs font-medium text-stone-600">
+                        Viewed
+                      </span>
+                    )}
+                    <span className="sr-only"> (opens in a new tab)</span>
+                  </h2>
+                  <p className="text-stone-600">{[job.company, job.location].filter(Boolean).join(' · ')}</p>
+                  <JobDetails job={job} />
                 </a>
                 <button
                   onClick={() => markApplied(job.job_url, !applied.has(job.job_url))}
-                  className={`mr-3 inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
+                  className={`mr-3 mt-4 inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
                     applied.has(job.job_url)
                       ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
                       : 'border-stone-300 text-stone-700 hover:border-stone-400 hover:bg-stone-50'
@@ -242,15 +235,63 @@ function Notice({ title, children }: { title?: string; children: React.ReactNode
   );
 }
 
-function DateBadge({ date }: { date: string | null }) {
-  const d = date ? new Date(`${date.slice(0, 10)}T00:00:00`) : null;
-  if (!d || Number.isNaN(d.getTime())) return <div className="w-12 shrink-0" />;
+const chip = 'rounded-md px-2 py-0.5 text-xs font-medium';
+
+// Facts first (kind, mode, pay, term), then the stack, then eligibility notes that can rule a job out.
+function JobDetails({ job }: { job: Job }) {
+  const term = [job.season, job.months && `${job.months} mo`].filter(Boolean).join(' · ');
+  const facts = [job.mode, job.pay, term].filter(Boolean) as string[];
+  const posted = shortDate(job.date_posted);
+  const scraped = shortDate(job.scraped);
   return (
-    <time dateTime={date!.slice(0, 10)} className="w-12 shrink-0 text-center tabular-nums leading-tight">
-      <span className="block text-xs font-semibold uppercase text-custom-orange-ink">
-        {d.toLocaleString('en-CA', { month: 'short' })}
-      </span>
-      <span className="block text-xl font-bold">{d.getDate()}</span>
-    </time>
+    <>
+      {(job.kind || facts.length > 0) && (
+        <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Job details">
+          {job.kind && (
+            <li className={`${chip} bg-orange-50 text-custom-orange-ink ring-1 ring-inset ring-orange-200`}>
+              {job.kind}
+            </li>
+          )}
+          {facts.map((fact) => (
+            <li key={fact} className={`${chip} bg-stone-100 tabular-nums text-stone-700`}>
+              {fact}
+            </li>
+          ))}
+        </ul>
+      )}
+      {job.stack?.length ? (
+        <p className="mt-2 text-sm text-stone-600">
+          <span className="sr-only">Tech stack: </span>
+          {job.stack.join(' · ')}
+        </p>
+      ) : null}
+      {job.reqs?.length ? (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <span className="text-xs font-semibold text-amber-900">Requirements</span>
+          <ul className="contents">
+            {job.reqs.map((req) => (
+              <li key={req} className={`${chip} bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-200`}>
+                {req}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {(posted || scraped) && (
+        <p className="mt-2 text-xs text-stone-500">
+          {posted && (
+            <>
+              Posted <time dateTime={job.date_posted!.slice(0, 10)}>{posted}</time>
+            </>
+          )}
+          {posted && scraped && ' · '}
+          {scraped && (
+            <>
+              Scraped <time dateTime={job.scraped!}>{scraped}</time>
+            </>
+          )}
+        </p>
+      )}
+    </>
   );
 }

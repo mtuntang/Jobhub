@@ -15,6 +15,7 @@ Each scraper run downloads the published `jobs.json`, adds the new jobs, dedupes
 |---|---|
 | `scraper/main.py` | Runs [python-jobspy](https://github.com/speedyapply/JobSpy) per search term and site, then loads, merges and publishes `jobs.json`. |
 | `scraper/src/processors/aggregator.py` | The dedupe and 30-day merge (`clean`, `merge`). |
+| `scraper/src/processors/details.py` | Reads each posting's title and description into short fields: Co-op / Internship, Remote / Hybrid / On-site, employer-posted pay, term, tech stack, and eligibility notes (security clearance, citizens/PR only, school co-op program, year of study, GPA, French...). Descriptions themselves are not published. |
 | `client/` | Next.js 14 + Tailwind, exported as static files (`output: 'export'`). Landing page and job list with search, province, role and date filters. |
 | `client/lib/jobs.ts` | `jobs.json` row type and the filter logic. |
 | `client/lib/marks.ts` | Viewed / Applied marks, kept in the visitor's `localStorage` and synced across open tabs. |
@@ -74,6 +75,8 @@ See `scraper/.env.example`. Defaults to `SITE_NAMES=indeed,glassdoor`. LinkedIn 
 
 - Filtering happens in the browser over the whole file (about 200 bytes per job). Fine for a few thousand jobs.
 - Glassdoor often omits the province ("Toronto, Canada"); the province filter falls back to a table of major cities in `client/lib/jobs.ts`.
+- Detail fields are keyword heuristics, not AI: expect some gaps and the odd wrong tag. The page tells visitors to check the posting.
+- About 370 bytes per job with details; a few thousand jobs is roughly 1–2 MB (a few hundred KB gzipped).
 - Viewed / Applied marks belong to one browser. They don't follow you to another device and are cleared with site data.
 
 ## License

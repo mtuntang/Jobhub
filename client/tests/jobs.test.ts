@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { daysAgo, EMPTY_FILTERS, filterJobs, parseJobs, provinceOf, type Job } from '../lib/jobs.ts';
+import { daysAgo, EMPTY_FILTERS, filterJobs, parseJobs, provinceOf, shortDate, type Job } from '../lib/jobs.ts';
 
 const now = new Date(2026, 11, 3, 23, 30); // Dec 3, late evening local
 const job = (o: Partial<Job>): Job => ({
@@ -31,6 +31,23 @@ test('daysAgo counts local calendar days', () => {
   assert.equal(daysAgo('2026-12-03', now), 0);
   assert.equal(daysAgo('2026-11-30', now), 3);
   assert.equal(daysAgo(null, now), null);
+});
+
+test('shortDate shows the year only outside the current one', () => {
+  assert.equal(shortDate('2026-12-02', now), 'Dec 2');
+  assert.equal(shortDate('2025-11-30', now), 'Nov 30, 2025');
+  assert.equal(shortDate(null, now), null);
+});
+
+test('search also matches stack, kind, mode and requirements', () => {
+  const jobs = [
+    job({ job_url: '1', stack: ['Python', 'AWS'], kind: 'Co-op' }),
+    job({ job_url: '2', reqs: ['Security clearance'], mode: 'Hybrid' }),
+  ];
+  const urls = (q: string) => filterJobs(jobs, { ...EMPTY_FILTERS, q }, now).map((j) => j.job_url);
+  assert.deepEqual(urls('python'), ['1']);
+  assert.deepEqual(urls('clearance hybrid'), ['2']);
+  assert.deepEqual(urls('co-op'), ['1', '2']); // both titles say Co-op
 });
 
 test('filterJobs combines search, province, role and date', () => {

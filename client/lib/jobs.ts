@@ -1,10 +1,19 @@
 // Row shape of jobs.json, written by scraper/src/processors/aggregator.py (COLUMNS).
+// Detail fields are parsed from the posting by scraper/src/processors/details.py and may be missing.
 export type Job = {
   title: string;
   company: string | null;
   location: string | null;
   date_posted: string | null;
   job_url: string;
+  kind?: 'Co-op' | 'Internship' | null;
+  mode?: 'Remote' | 'Hybrid' | 'On-site' | null;
+  pay?: string | null;
+  season?: string | null;
+  months?: string | null;
+  stack?: string[] | null;
+  reqs?: string[] | null;
+  scraped?: string | null;
 };
 
 export type LoadState = 'loading' | 'ready' | 'error';
@@ -114,13 +123,24 @@ export function daysAgo(date: string | null, now = new Date()): number | null {
   return Math.round((today.getTime() - posted.getTime()) / 86_400_000);
 }
 
+// "Dec 2", or "Dec 2, 2025" outside the current year. Parsed as a local date (see daysAgo).
+export function shortDate(date: string | null | undefined, now = new Date()): string | null {
+  const [y, m, d] = (date ?? '').slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return null;
+  const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
+  if (y !== now.getFullYear()) opts.year = 'numeric';
+  return new Date(y, m - 1, d).toLocaleDateString('en-CA', opts);
+}
+
 export function filterJobs(jobs: Job[], f: Filters, now = new Date()): Job[] {
   const terms = f.q.toLowerCase().split(/\s+/).filter(Boolean);
   const role = f.role ? ROLES[f.role] : null;
   const maxDays = f.days ? Number(f.days) : null;
   return jobs.filter((job) => {
     if (terms.length) {
-      const hay = [job.title, job.company, job.location].join(' ').toLowerCase();
+      const hay = [job.title, job.company, job.location, job.kind, job.mode, ...(job.stack ?? []), ...(job.reqs ?? [])]
+        .join(' ')
+        .toLowerCase();
       if (!terms.every((t) => hay.includes(t))) return false;
     }
     if (f.province && provinceOf(job.location) !== f.province) return false;
