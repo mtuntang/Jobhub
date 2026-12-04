@@ -1,43 +1,30 @@
-import os
-from glob import glob
+from datetime import date, timedelta
 
 import pandas as pd
 
-# Exactly the columns the Glue job inserts into the `jobs` table
-# (Glue adds `city` itself; `id` is SERIAL). Extra jobspy columns would break the INSERT.
-TABLE_COLUMNS = [
-    "job_url", "site", "title", "company", "company_url", "location", "job_type",
-    "date_posted", "interval", "min_amount", "max_amount", "currency", "is_remote",
-    "emails", "description",
-]
-
-
+# The fields the client reads; keeps jobs.json small.
+COLUMNS = ["title", "company", "location", "date_posted", "job_url"]
+MAX_AGE_DAYS = 30
 SUFFIX = r"[\s,]+(limited|ltd|inc|corp|corporation|llc|co)\.?$"
 
 
 def clean(df: pd.DataFrame) -> pd.DataFrame:
-    """Dedupe across sites and project to the table's columns."""
+    """Dedupe by URL and across sites (first row wins), project to COLUMNS."""
     df = df.dropna(subset=["job_url"]).drop_duplicates(subset="job_url")
-    # Same posting on Indeed and Glassdoor: keep the first site's copy.
+    # Same posting on Indeed and Glassdoor: keep the first copy.
+    title = df["title"].fillna("").str.lower().str.strip()
     company = df["company"].fillna("").str.lower().str.replace(SUFFIX, "", regex=True).str.strip(" .,")
-    key = df["title"].str.lower().str.strip() + "|" + company
-    df = df[~key.duplicated()]
-    return df.reindex(columns=TABLE_COLUMNS)
+    df = df[~(title + "|" + company).duplicated()]
+    return df.reindex(columns=COLUMNS)
 
 
-def aggregate_csv_files(source_dir: str, output_dir: str) -> str | None:
-    """Merge every CSV in source_dir into output_dir/aggregated_jobs.csv, then delete the inputs."""
-    files = glob(os.path.join(source_dir, "*.csv"))
-    if not files:
-        return None
-
-    combined = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
-    df = clean(combined)
-    print(f"Aggregated {len(combined)} rows -> {len(df)} after dedupe")
-
-    os.makedirs(output_dir, exist_ok=True)
-    out = os.path.join(output_dir, "aggregated_jobs.csv")
-    df.to_csv(out, index=False)
-    for f in files:
-        os.remove(f)
-    return out
+def merge(new: pd.DataFrame, old: list[dict], today: date) -> list[dict]:
+    """New scrape + the published list -> deduped Canadian jobs from the last 30 days, newest first."""
+    # New rows go first so their copy wins the dedupe.
+    df = clean(pd.concat([new, pd.DataFrame(old, columns=COLUMNS)], ignore_index=True))
+    posted = pd.to_datetime(df["date_posted"].astype(str).str[:10], format="%Y-%m-%d", errors="coerce")
+    cutoff = pd.Timestamp(today - timedelta(days=MAX_AGE_DAYS))
+    keep = (posted >= cutoff) & df["location"].str.contains("Canada", na=False)
+    df = df[keep].assign(date_posted=posted[keep].dt.strftime("%Y-%m-%d"))
+    df = df.sort_values("date_posted", ascending=False, kind="stable")
+    return df.astype(object).where(df.notna(), None).to_dict("records")

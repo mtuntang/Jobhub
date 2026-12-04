@@ -1,27 +1,89 @@
+import io
 import os
 import sys
 import unittest
+from datetime import date
 
 import pandas as pd
+from botocore.exceptions import ClientError
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from src.processors.aggregator import TABLE_COLUMNS, clean  # noqa: E402
+import main  # noqa: E402
+from src.processors.aggregator import COLUMNS, clean, merge  # noqa: E402
+
+TODAY = date(2026, 12, 3)
+
+
+def job(url, title="SWE", company="Acme", location="Toronto, ON, Canada", posted="2026-12-01"):
+    return {"job_url": url, "title": title, "company": company, "location": location, "date_posted": posted}
 
 
 class CleanTest(unittest.TestCase):
     def test_dedupes_by_url_and_cross_site_and_projects_columns(self):
         df = pd.DataFrame([
-            {"job_url": "a", "site": "indeed", "title": "SWE Intern", "company": "Acme", "skills": "x"},
-            {"job_url": "a", "site": "indeed", "title": "SWE Intern", "company": "Acme", "skills": "x"},
-            {"job_url": "b", "site": "glassdoor", "title": "swe intern ", "company": "ACME", "skills": "y"},
-            {"job_url": "c", "site": "glassdoor", "title": "Data Intern", "company": None, "skills": "z"},
-            {"job_url": "d", "site": "indeed", "title": "Co-op", "company": "Coke Bottling Limited", "skills": "z"},
-            {"job_url": "e", "site": "glassdoor", "title": "Co-op", "company": "Coke Bottling", "skills": "z"},
-            {"job_url": None, "site": "indeed", "title": "No URL", "company": "Z", "skills": "z"},
+            job("a", "SWE Intern", "Acme"),
+            job("a", "SWE Intern", "Acme"),
+            job("b", "swe intern ", "ACME"),
+            job("c", "Data Intern", None),
+            job("d", "Co-op", "Coke Bottling Limited"),
+            job("e", "Co-op", "Coke Bottling"),
+            job(None, "No URL", "Z"),
         ])
         out = clean(df)
         self.assertEqual(list(out["job_url"]), ["a", "c", "d"])
-        self.assertEqual(list(out.columns), TABLE_COLUMNS)
+        self.assertEqual(list(out.columns), COLUMNS)
+
+
+class MergeTest(unittest.TestCase):
+    def test_new_copy_wins_old_and_foreign_dropped_newest_first(self):
+        new = pd.DataFrame([
+            {**job("a", posted=date(2026, 12, 2)), "site": "indeed"},  # jobspy gives date objects
+            job("us", company="Beta", location="Austin, TX, US"),
+        ])
+        old = [
+            job("a", posted="2026-11-01"),
+            job("b", "Data", "Gamma", "Vancouver, BC, Canada", "2026-12-03"),
+            job("c", "Stale", "Delta", posted="2026-10-01"),
+            job("d", "No date", "Eps", posted=None),
+        ]
+        rows = merge(new, old, TODAY)
+        self.assertEqual([(r["job_url"], r["date_posted"]) for r in rows], [("b", "2026-12-03"), ("a", "2026-12-02")])
+        self.assertEqual(list(rows[0]), COLUMNS)
+
+    def test_first_run_with_no_published_file(self):
+        self.assertEqual(len(merge(pd.DataFrame([job("a")]), [], TODAY)), 1)
+
+
+class FakeS3:
+    def __init__(self, error=None, body=b"[]"):
+        self.error, self.body, self.put = error, body, None
+
+    def get_object(self, **_):
+        if self.error:
+            raise ClientError({"Error": {"Code": self.error}}, "GetObject")
+        return {"Body": io.BytesIO(self.body), "ETag": '"etag1"'}
+
+    def put_object(self, **kwargs):
+        self.put = kwargs
+
+
+class PublishTest(unittest.TestCase):
+    def test_missing_file_is_first_run_and_write_requires_no_file(self):
+        s3 = FakeS3(error="NoSuchKey")
+        self.assertEqual(main.load(s3), ([], None))
+        main.save(s3, [], None)
+        self.assertEqual(s3.put["IfNoneMatch"], "*")
+
+    def test_unreadable_file_aborts_instead_of_overwriting(self):
+        with self.assertRaises(ClientError):
+            main.load(FakeS3(error="AccessDenied"))
+
+    def test_write_is_conditional_on_the_etag_we_read(self):
+        s3 = FakeS3(body=b'[{"job_url": "a"}]')
+        rows, etag = main.load(s3)
+        main.save(s3, rows, etag)
+        self.assertEqual(s3.put["IfMatch"], '"etag1"')
+        self.assertEqual(s3.put["ContentType"], "application/json")
 
 
 if __name__ == "__main__":

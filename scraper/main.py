@@ -1,12 +1,15 @@
+import json
 import os
 import sys
-from datetime import datetime
+from datetime import date
 
 import boto3
+import pandas as pd
+from botocore.exceptions import ClientError
 from dotenv import load_dotenv
 from jobspy import scrape_jobs
 
-from src.processors.aggregator import aggregate_csv_files
+from src.processors.aggregator import merge
 
 load_dotenv()
 
@@ -21,17 +24,18 @@ SITE_NAMES = env_list("SITE_NAMES", "indeed,glassdoor")
 LOCATION = os.getenv("LOCATION", "Canada")
 RESULTS_WANTED = int(os.getenv("RESULTS_WANTED", "15"))
 COUNTRY_INDEED = os.getenv("COUNTRY_INDEED", "Canada")
-HOURS_OLD = int(os.getenv("HOURS_OLD", "720"))  # Glue drops anything older than 30 days anyway
+HOURS_OLD = int(os.getenv("HOURS_OLD", "720"))  # merge drops anything older than 30 days anyway
 OFFSET = int(os.getenv("OFFSET", "0"))
 PROXIES = env_list("PROXIES") or None
 S3_BUCKET_NAME = os.getenv("S3_BUCKET_NAME")
+JOBS_KEY = os.getenv("JOBS_KEY", "data/jobs.json")
+CACHE_SECONDS = int(os.getenv("CACHE_SECONDS", "300"))
+LOCAL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "jobs.json")
 
 
-def scrape_term(term: str, out_dir: str) -> int:
+def scrape_term(term: str) -> list[pd.DataFrame]:
     """Scrape one term site by site, so one blocked site doesn't sink the run."""
-    total = 0
-    slug = term.replace(" ", "_").lower()
-    stamp = datetime.now().strftime("%Y%m%dT%H%M%S")
+    frames = []
     for site in SITE_NAMES:
         try:
             jobs = scrape_jobs(
@@ -50,33 +54,64 @@ def scrape_term(term: str, out_dir: str) -> int:
             continue
         print(f"  {site}: {len(jobs)} jobs")
         if len(jobs):
-            jobs.to_csv(os.path.join(out_dir, f"jobs_{slug}_{site}_{stamp}.csv"), index=False)
-            total += len(jobs)
-    return total
+            frames.append(jobs)
+    return frames
+
+
+def load(s3) -> tuple[list[dict], str | None]:
+    """The published list and its ETag. A missing file means first run; any other failure aborts."""
+    if s3 is None:
+        if not os.path.exists(LOCAL_PATH):
+            return [], None
+        with open(LOCAL_PATH, encoding="utf-8") as f:
+            return json.load(f), None
+    try:
+        obj = s3.get_object(Bucket=S3_BUCKET_NAME, Key=JOBS_KEY)
+    except ClientError as e:
+        if e.response["Error"]["Code"] == "NoSuchKey":
+            return [], None
+        raise  # never overwrite a file we couldn't read
+    return json.loads(obj["Body"].read()), obj["ETag"]
+
+
+def save(s3, rows: list[dict], etag: str | None) -> None:
+    body = json.dumps(rows, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    if s3 is None:
+        os.makedirs(os.path.dirname(LOCAL_PATH), exist_ok=True)
+        with open(LOCAL_PATH, "wb") as f:
+            f.write(body)
+        return
+    # Conditional write: if another run published after we read, fail instead of dropping its rows.
+    condition = {"IfMatch": etag} if etag else {"IfNoneMatch": "*"}
+    s3.put_object(
+        Bucket=S3_BUCKET_NAME,
+        Key=JOBS_KEY,
+        Body=body,
+        ContentType="application/json",
+        CacheControl=f"public, max-age={CACHE_SECONDS}",
+        **condition,
+    )
 
 
 def main() -> int:
-    here = os.path.dirname(os.path.abspath(__file__))
-    run_dir = os.path.join(here, "data", "individual_run")
-    agg_dir = os.path.join(here, "data", "aggregated")
-    os.makedirs(run_dir, exist_ok=True)
-
+    frames = []
     for term in SEARCH_TERMS:
         print(f"Scraping '{term}'")
-        scrape_term(term, run_dir)
-
-    aggregated = aggregate_csv_files(run_dir, agg_dir)
-    if not aggregated:
-        print("No jobs scraped; nothing to upload.")
+        frames += scrape_term(term)
+    if not frames:
+        print("No jobs scraped; keeping the published file.")
         return 1  # non-zero so a scheduled run shows up as failed
 
-    if not S3_BUCKET_NAME:
-        print("S3_BUCKET_NAME not set; skipping upload.")
-        return 0
-    # The S3 put event triggers ProcessAggregatedJobsCsv -> Glue -> RDS.
-    key = f"{datetime.now():%Y/%m/%d}/aggregated_jobs.csv"
-    boto3.client("s3").upload_file(aggregated, S3_BUCKET_NAME, key)
-    print(f"Uploaded to s3://{S3_BUCKET_NAME}/{key}")
+    s3 = boto3.client("s3") if S3_BUCKET_NAME else None
+    old, etag = load(s3)
+    rows = merge(pd.concat(frames, ignore_index=True), old, date.today())
+    if not rows:
+        print("Nothing left after filtering; keeping the published file.")
+        return 1
+
+    save(s3, rows, etag)
+    target = f"s3://{S3_BUCKET_NAME}/{JOBS_KEY}" if s3 else LOCAL_PATH
+    print(f"Published {len(rows)} jobs (was {len(old)}) to {target}")
     return 0
 
 
