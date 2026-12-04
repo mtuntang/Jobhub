@@ -11,6 +11,9 @@ description, so a few hundred postings cost a cent or two. Off unless TYPESAFE_A
 import json
 import os
 import re
+import threading
+import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
@@ -30,11 +33,13 @@ def provider() -> tuple[str, str, str] | None:
     return None
 
 
-def settings() -> tuple[float, float, int]:
+def settings() -> tuple[float, float, float, int, int]:
     """Read at call time, not import time: .env is loaded after this module is imported."""
     return (float(os.getenv("JEV_MIN_OPEN", "0.60")),  # p(open to masters) needed to say "Master's welcome"
             float(os.getenv("JEV_MIN_EXCL", "0.90")),  # p(undergrad only) needed to say "not for Master's"
-            int(os.getenv("JEV_MAX", "200")))  # bounds the cost of one run
+            float(os.getenv("JEV_MIN_COOP", "0.75")),  # p(co-op program required) needed to say so
+            int(os.getenv("JEV_MAX", "200")),  # bounds the cost of one run
+            int(os.getenv("JEV_RPM", "15")))  # requests per minute; the key's quota is per minute
 STUDENT_KINDS = ("Co-op", "Internship")
 DEGREE_TAGS = ("Undergrad only", "Grad students only")  # the rules already decided these
 # A choice, not a yes/no: on 20 real postings the noul never passed 0.85 for 11 of 13 postings that do
@@ -47,6 +52,12 @@ CRITERIA = {
                       "study, or a PhD-only requirement.",
     "no_statement": "The posting does not say which degree level or program may apply.",
 }
+# Second question, free in the same request: two different things. "Open to Master's" says nothing about
+# whether the student must be enrolled in a school co-op program, and that is what decides most applications.
+COOP_QUESTION = (
+    "Does this posting require the applicant to be enrolled in a school co-op program or to be earning "
+    "credit for a work term, rather than accepting any student who applies?"
+)
 MAX_EXCERPT = 1500  # characters, about 350 tokens
 SENTENCE = re.compile(r"[^.\n]+\.?")
 # Strong: the sentence itself states a requirement. Weak: it merely mentions students or terms.
@@ -84,6 +95,15 @@ def label(probabilities: dict, min_open: float = 0.60, min_excl: float = 0.90) -
     return "unclear"
 
 
+def coop(coop_required: float, min_coop: float = 0.75) -> str:
+    """School co-op program required, not required, or not stated clearly enough to say."""
+    if coop_required >= min_coop:
+        return "yes"
+    if coop_required <= 1 - min_coop:
+        return "no"
+    return "unclear"
+
+
 def needs_asking(row, known: dict) -> bool:
     """Only student postings the rules could not decide on, that we have not asked about before."""
     if row.get("kind") not in STUDENT_KINDS or row.get("job_url") in known:
@@ -93,23 +113,67 @@ def needs_asking(row, known: dict) -> bool:
     return not any(tag in tags for tag in DEGREE_TAGS)
 
 
+def model_for(endpoint: str, model: str) -> str:
+    """OpenRouter wants typesafe/jev-1.14: no vendor prefix missing, no patch version (jev-1.14.0 -> 400)."""
+    if "openrouter" not in endpoint:
+        return model
+    name = model if "/" in model else f"typesafe/{model}"
+    return re.sub(r"^(typesafe/jev-\d+\.\d+)\.\d+$", r"\1", name)
+
+
+RETRYABLE = (401, 429, 500, 502, 503, 504)  # OpenRouter reports per-minute throttling as 401 too
+
+
+def limiter(rpm: int):
+    """Space requests evenly: the key's per-minute quota answers 401 once it is spent, and a 401 costs
+    more time than waiting (three attempts plus backoff, then an unlabelled row)."""
+    interval = 60.0 / max(rpm, 1)
+    lock, last = threading.Lock(), [0.0]
+
+    def wait() -> None:
+        with lock:
+            now = time.monotonic()
+            gap = last[0] + interval - now
+            if gap > 0:
+                time.sleep(gap)
+                now += gap
+            last[0] = now
+
+    return wait
+
+
+def ask_retry(ask, state: str, key: str, model: str, endpoint: str, tries: int = 3) -> dict:
+    """Retry a throttled call. A genuinely bad key burns the tries and the row stays unlabelled."""
+    for attempt in range(tries):
+        try:
+            return ask(state, key, model, endpoint)
+        except urllib.error.HTTPError as e:
+            if e.code not in RETRYABLE or attempt == tries - 1:
+                raise
+            time.sleep(5 * 2**attempt)
+    raise RuntimeError("no attempts made")
+
+
 def _ask(state: str, key: str, model: str | None = None, endpoint: str = TYPESAFE_API) -> dict:
-    body = {"model": model, "state": state,
-            "questions": {"who": {"type": "choice", "instructions": QUESTION, "criteria": CRITERIA}}}
+    model = model_for(endpoint, model or "")
+    body = {"model": model, "state": state, "questions": {
+        "who": {"type": "choice", "instructions": QUESTION, "criteria": CRITERIA},
+        "coop": {"type": "noul", "instructions": COOP_QUESTION}}}
     req = urllib.request.Request(endpoint, data=json.dumps(body).encode(), headers={
         "Authorization": f"Bearer {key}", "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=30) as r:
         data = json.loads(r.read())
     COSTS.append(float((data.get("usage") or {}).get("cost") or 0))
-    answer = (data.get("answers") or {}).get("who") or {}
+    answers = data.get("answers") or {}
+    answer = answers.get("who") or {}
     if answer.get("type") != "choice" or not answer.get("probabilities"):  # refusal: unanswered
         raise ValueError(f"no choice answer ({answer.get('type')})")
-    return answer["probabilities"]
+    return {**answer["probabilities"], "coop_required": (answers.get("coop") or {}).get("noul")}
 
 
 def add_eligibility(df: pd.DataFrame, known: dict, api_key: str | None = None, ask=_ask) -> pd.DataFrame:
     """Adds `elig` (open / no / unclear) and `elig_p` (the probability behind it) where rules were silent."""
-    df = df.assign(elig=None, elig_p=None)
+    df = df.assign(elig=None, elig_p=None, coop=None, coop_p=None)
     if api_key is not None:  # an explicit key (or "" for off) wins over the environment
         conf = (TYPESAFE_API, api_key, os.getenv("JEV_MODEL", "jev-1.14.0")) if api_key else None
     else:
@@ -118,7 +182,7 @@ def add_eligibility(df: pd.DataFrame, known: dict, api_key: str | None = None, a
         print("  eligibility layer off (no TYPESAFE_API_KEY or OPENROUTER_API_KEY)")
         return df
     endpoint, key, model = conf
-    min_open, min_excl, max_per_run = settings()
+    min_open, min_excl, min_coop, max_per_run, rpm = settings()
 
     known = {u: v for u, v in known.items() if v and v[0]}
     for url, (shared, p) in known.items():  # reuse labels from previous runs (the cache)
@@ -133,21 +197,30 @@ def add_eligibility(df: pd.DataFrame, known: dict, api_key: str | None = None, a
     todo = todo[:max_per_run]
     print(f"  eligibility layer: asking about {len(todo)} postings")
 
+    wait = limiter(rpm)
+
     def work(i):
+        wait()
         try:
-            return i, ask(excerpt(str(df.at[i, "description"])), key, model, endpoint)
+            return i, ask_retry(ask, excerpt(str(df.at[i, "description"])), key, model, endpoint)
         except Exception as e:  # a throttled or malformed answer leaves the row unclassified
-            print(f"  eligibility: failed ({type(e).__name__}: {e})")
+            read = getattr(e, "read", None)
+            detail = f": {read()[:160].decode('utf-8', 'replace')}" if read else ""
+            print(f"  eligibility: failed ({type(e).__name__}: {e}){detail}")
             return i, None
 
     COSTS.clear()
-    with ThreadPoolExecutor(8) as pool:
+    with ThreadPoolExecutor(4) as pool:
         for i, p in pool.map(work, todo):
             if p:
                 verdict = label(p, min_open, min_excl)
                 df.at[i, "elig"] = verdict
-                key = "undergrad_only" if verdict == "no" else "open_to_masters"
-                df.at[i, "elig_p"] = round(p.get(key) or 0, 3)  # the probability behind the label shown
+                # not `key`: that name holds the API key, and the request closure reads it
+                prob_key = "undergrad_only" if verdict == "no" else "open_to_masters"
+                df.at[i, "elig_p"] = round(p.get(prob_key) or 0, 3)  # the probability behind the label shown
+                if p.get("coop_required") is not None:
+                    df.at[i, "coop"] = coop(p["coop_required"], min_coop)
+                    df.at[i, "coop_p"] = round(p["coop_required"], 3)
     if COSTS:
         print(f"  eligibility layer: spent ${sum(COSTS):.4f}")
     return df

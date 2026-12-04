@@ -5,7 +5,7 @@ import unittest
 import pandas as pd
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from src.processors.eligibility import add_eligibility, excerpt, label, needs_asking  # noqa: E402
+from src.processors.eligibility import add_eligibility, coop, excerpt, label, needs_asking  # noqa: E402
 
 
 class ExcerptTest(unittest.TestCase):
@@ -23,6 +23,11 @@ class ExcerptTest(unittest.TestCase):
 
 
 class LabelTest(unittest.TestCase):
+    def test_coop_question(self):
+        self.assertEqual(coop(0.92), "yes")
+        self.assertEqual(coop(0.05), "no")
+        self.assertEqual(coop(0.5), "unclear")
+
     def test_thresholds(self):
         self.assertEqual(label({"open_to_masters": 0.93}), "open")
         self.assertEqual(label({"open_to_masters": 0.05, "undergrad_only": 0.94}), "no")
@@ -56,12 +61,14 @@ class ApplyTest(unittest.TestCase):
 
         def fake(state, key, *rest):
             asked.append(state)
-            return {"open_to_masters": 0.93} if "Master" in state else {"undergrad_only": 0.95}
+            return ({"open_to_masters": 0.93, "coop_required": 0.9} if "Master" in state
+                    else {"undergrad_only": 0.95, "coop_required": 0.1})
 
         out = add_eligibility(self.df(), {}, api_key="k", ask=fake)
         self.assertEqual(len(asked), 2)  # a and b only
         self.assertEqual(list(out["elig"]), ["open", "no", None, None, None])
         self.assertEqual(out.at[0, "elig_p"], 0.93)
+        self.assertEqual(list(out["coop"]), ["yes", "no", None, None, None])  # asked in the same request
 
     def test_reuses_previous_answers(self):
         asked = []

@@ -287,6 +287,11 @@ function JobDetails({ job }: { job: Job }) {
           >
             {job.elig === 'open' ? 'Master’s welcome' : 'Not for Master’s'}
           </span>
+          {job.coop === 'yes' && (
+            <span className={`${chip} ml-1.5 bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-200`}>
+              Co-op program required
+            </span>
+          )}
           {typeof job.elig_p === 'number' && (
             <span className="ml-1.5 text-stone-500">({Math.round(job.elig_p * 100)}% sure)</span>
           )}
