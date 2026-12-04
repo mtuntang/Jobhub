@@ -22,6 +22,12 @@ export function useStoredSet(key: string) {
     } catch {
       // storage disabled (private mode, blocked cookies): marks just won't persist
     }
+    // Fires only in the *other* open tabs when one tab writes (key is null on localStorage.clear()).
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === key || e.key === null) setItems(new Set(parseStored(e.newValue)));
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
   }, [key]);
 
   const update = (url: string, on: boolean) => {
