@@ -25,7 +25,7 @@ import {
   type Filters,
   type Job,
 } from '@/lib/jobs';
-import { useAudience } from '@/lib/audience';
+import { storedAudience, useAudience } from '@/lib/audience';
 import { useStored, useStoredSet } from '@/lib/storage';
 import { useJobs } from '@/lib/use-jobs';
 
@@ -101,7 +101,8 @@ export default function JobListings() {
   // A link (/jobs/?for=students&role=Data) sets the half and replaces its saved filters once, then the URL goes plain.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const target = params.has('for') ? parseAudience(params.get('for')) : audience;
+    // Not `audience`: on this first render it is still the default, the saved half loads in the same tick.
+    const target = parseAudience(params.has('for') ? params.get('for') : storedAudience());
     if (params.has('for')) setAudience(target);
     const fromLink = filtersFromSearch(window.location.search);
     if (fromLink) localStorage.setItem(`jobhub:filters:${target}`, JSON.stringify(fromLink));
