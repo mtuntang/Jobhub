@@ -19,11 +19,11 @@ Job boards age out fast: a posting drops out of the search results within days, 
 | `scraper/src/processors/aggregator.py` | The dedupe, the 7-day prune and the merge (`clean`, `merge`). |
 | `scraper/companies.json` | The companies read straight from their own career feeds: `[{"name", "ats", "slug"}]`, where `ats` is `greenhouse`, `lever`, `ashby` or `smartrecruiters`. Unset `COMPANIES_FILE` to skip them. |
 | `scraper/src/sources/ats.py` | Reads those public feeds (the same JSON the companies' career pages use): no blocking, full descriptions, exact dates, direct apply links. Keeps Canadian jobs with a co-op/intern or tech title. |
-| `scraper/src/processors/eligibility.py` | Optional second layer. Only for student postings the rules could not decide, it asks [Jev](https://typesafe.ai) (TypeSafe's decision model) whether a Master's student in a co-op program is eligible. It sees just the eligibility sentences, not the whole description, and answers are cached per job URL. Off unless `TYPESAFE_API_KEY` is set. |
+| `scraper/src/processors/eligibility.py` | Optional second layer. For every listed posting that isn't full-time, it asks [Jev](https://typesafe.ai) (TypeSafe's decision model) which degree level may apply (Master's welcome / undergrad only / PhD only / not stated) and whether a school co-op program is required. When Jev is sure of the level, its answer replaces the rules' degree tag. It sees just the eligibility sentences, not the whole description, and answers are cached per job URL. Off unless `TYPESAFE_API_KEY` or `OPENROUTER_API_KEY` is set. |
 | `scraper/src/processors/details.py` | Reads each posting's title and description into short fields: Co-op / Internship, Remote / Hybrid / On-site, employer-posted pay, term, tech stack, and eligibility notes (security clearance, citizens/PR only, school co-op program, year of study, GPA, French...). Descriptions themselves are not published. |
-| `client/` | Next.js 14 + Tailwind, exported as static files (`output: 'export'`). Landing page and job list with search, job type (co-op / internship / full-time / part-time & contract), province, role and date filters. Filters persist in `localStorage`. |
+| `client/` | Next.js 14 + Tailwind, exported as static files (`output: 'export'`). Landing page and job list, split into Students and Full-time halves, with search, job type, province, role, date, work mode, degree level and co-op filters. Filters persist per half in `localStorage`. |
 | `client/lib/jobs.ts` | `jobs.json` row type and the filter logic. |
-| `client/lib/marks.ts` | Viewed / Applied marks, kept in the visitor's `localStorage` and synced across open tabs. |
+| `client/lib/storage.ts` | Per-browser state (saved filters, the chosen half, Viewed / Applied marks), kept in `localStorage` and synced across open tabs. |
 
 ## Run locally
 
