@@ -92,14 +92,6 @@ test('forAudience splits full-time roles from everything else', () => {
   );
 });
 
-test('saved filters from before the degree and co-op selects carry over', () => {
-  assert.deepEqual(parseFilters(JSON.stringify({ masters: '1', coop: '1' })), {
-    ...EMPTY_FILTERS,
-    degree: 'masters',
-    coop: 'yes',
-  });
-});
-
 test('parseFilters keeps only values the current options offer', () => {
   assert.deepEqual(parseFilters(null), EMPTY_FILTERS);
   assert.deepEqual(parseFilters('not json'), EMPTY_FILTERS);
@@ -144,6 +136,12 @@ test('filterJobs combines search, province, role and date', () => {
   assert.deepEqual(ids({ role: 'IT / Network' }), [3]);
   assert.deepEqual(ids({ days: '7' }), [1, 3]);
   assert.deepEqual(ids({ province: 'BC', days: '7' }), []);
+});
+
+test("summarize's Master's count matches the directory's Master's filter", () => {
+  const grad = job({ job_url: 'g', reqs: ["Grad students only (Master's/PhD)"] }); // rules' tag, Jev unsure
+  const open = job({ job_url: 'o', level: 'masters', elig: 'open' });
+  assert.equal(summarize([grad, open, job({ job_url: 'x' })], now).masters, 2);
 });
 
 test('summarize groups halls by role and inks booths by freshness', () => {
@@ -212,7 +210,6 @@ test('degreeVerdict shows one degree level, Jev first', () => {
   assert.deepEqual(degreeVerdict(job({ level: 'undergrad', elig: 'no' })), { text: 'Undergrad only', tone: 'closed' });
   assert.deepEqual(degreeVerdict(job({ level: 'phd', elig: 'no' })), { text: 'PhD only', tone: 'closed' });
   assert.equal(degreeVerdict(job({ level: 'unstated', elig: 'unclear' })), null);
-  assert.deepEqual(degreeVerdict(job({ elig: 'no' })), { text: 'Not for Master’s', tone: 'closed' }); // older rows
   assert.equal(degreeVerdict(job({})), null);
 });
 

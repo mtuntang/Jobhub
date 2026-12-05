@@ -8,6 +8,7 @@ import {
   balanceRows,
   degreeVerdict,
   forAudience,
+  latestScrape,
   OTHER_HALL,
   PER_BOOTH,
   roleOf,
@@ -42,7 +43,7 @@ export default function HomePage() {
   const [audience, setAudience] = useAudience();
   const jobs = useMemo(() => forAudience(all, audience), [all, audience]); // the half of the site that's showing
   const summary = useMemo(() => summarize(jobs), [jobs]);
-  const updated = useMemo(() => summarize(all).updated, [all]);
+  const updated = useMemo(() => latestScrape(all), [all]);
   const ready = state === 'ready' && jobs.length > 0;
   // Sections below the plan exist only once jobs.json is in, so a link to /#exhibitors scrolls when they arrive.
   useEffect(() => {

@@ -1,4 +1,4 @@
-// Row shape of jobs.json, written by scraper/src/processors/aggregator.py (COLUMNS).
+// Row shape of jobs.json: scraper/src/processors/aggregator.py (COLUMNS) plus eligibility.py's answers.
 // Detail fields are parsed from the posting by scraper/src/processors/details.py and may be missing.
 export type Job = {
   title: string;
@@ -77,13 +77,11 @@ export const COOP_OPTIONS: [string, string][] = [
 ];
 
 // The one degree verdict a card shows: Jev's level when it was sure, else nothing (the rules' tag, if any,
-// stays under Requires). Rows from before `level` existed fall back to `elig`.
+// stays under Requires).
 export function degreeVerdict(job: Job): { text: string; tone: 'open' | 'closed' } | null {
-  const level = job.level ?? (job.elig === 'open' ? 'masters' : job.elig === 'no' ? 'closed' : null);
-  if (level === 'masters') return { text: 'Master’s welcome', tone: 'open' };
-  if (level === 'undergrad') return { text: 'Undergrad only', tone: 'closed' };
-  if (level === 'phd') return { text: 'PhD only', tone: 'closed' };
-  if (level === 'closed') return { text: 'Not for Master’s', tone: 'closed' };
+  if (job.level === 'masters') return { text: 'Master’s welcome', tone: 'open' };
+  if (job.level === 'undergrad') return { text: 'Undergrad only', tone: 'closed' };
+  if (job.level === 'phd') return { text: 'PhD only', tone: 'closed' };
   return null;
 }
 
@@ -214,18 +212,19 @@ export type Summary = {
   masters: number;
   employers: [string, number][]; // company -> open postings, most first
   halls: Hall[]; // largest first, the catch-all hall last
-  updated: string | null; // the latest scrape date in the file
 };
+
+// The latest scrape date in the file.
+export const latestScrape = (jobs: Job[]): string | null =>
+  jobs.reduce<string | null>((a, j) => (j.scraped && (!a || j.scraped > a) ? j.scraped : a), null);
 
 export function summarize(jobs: Job[], now = new Date()): Summary {
   const byHall = new Map<string, Job[]>();
   const byCompany = new Map<string, number>();
-  let updated: string | null = null;
   for (const job of jobs) {
     const hall = roleOf(job.title);
     byHall.set(hall, [...(byHall.get(hall) ?? []), job]);
     if (job.company) byCompany.set(job.company, (byCompany.get(job.company) ?? 0) + 1);
-    if (job.scraped && (!updated || job.scraped > updated)) updated = job.scraped;
   }
   const freshness = (job: Job): 0 | 1 | 2 => {
     const age = daysAgo(job.date_posted, now);
@@ -243,10 +242,9 @@ export function summarize(jobs: Job[], now = new Date()): Summary {
   return {
     total: jobs.length,
     student: jobs.filter((j) => STUDENT_KINDS.includes(j.kind as Kind)).length,
-    masters: jobs.filter((j) => j.elig === 'open').length,
+    masters: jobs.filter((j) => matchesDegree(j, 'masters')).length, // same count the directory's filter shows
     employers: Array.from(byCompany).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
     halls,
-    updated,
   };
 }
 
@@ -305,13 +303,12 @@ export function parseFilters(raw: string | null): Filters {
       'mode',
       MODES.map(([v]) => v),
     ),
-    // Saved before the degree and co-op selects existed: masters '1' / coop '1' carry over.
-    degree: saved.masters === '1' ? 'masters' : pick('degree', ['masters', 'undergrad', 'phd']),
-    coop: saved.coop === '1' ? 'yes' : pick('coop', ['no', 'yes']),
+    degree: pick('degree', ['masters', 'undergrad', 'phd']),
+    coop: pick('coop', ['no', 'yes']),
   };
 }
 
-// Filters from a link (/jobs?role=Data&masters=1), validated like saved ones. Null when the URL sets none,
+// Filters from a link (/jobs?role=Data&degree=masters), validated like saved ones. Null when the URL sets none,
 // so a plain visit keeps the visitor's saved filters.
 export function filtersFromSearch(search: string): Filters | null {
   const params = new URLSearchParams(search);

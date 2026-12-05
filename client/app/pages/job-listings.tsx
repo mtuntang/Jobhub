@@ -11,6 +11,7 @@ import {
   filterJobs,
   filtersFromSearch,
   forAudience,
+  latestScrape,
   MODES,
   OTHER_HALL,
   pageWindow,
@@ -70,10 +71,7 @@ export default function JobListings() {
   const update = (key: keyof Filters) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setFilters({ ...filters, [key]: e.target.value });
   const clear = () => setFilters(EMPTY_FILTERS);
-  const updated = useMemo(
-    () => jobs.reduce<string | null>((a, j) => (j.scraped && (!a || j.scraped > a) ? j.scraped : a), null),
-    [jobs],
-  );
+  const updated = useMemo(() => latestScrape(jobs), [jobs]);
 
   const goTo = useCallback(
     (n: number) => {
