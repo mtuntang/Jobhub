@@ -95,6 +95,14 @@ def greenhouse(company: str, slug: str) -> list[dict]:
     return rows
 
 
+def lever_text(j: dict) -> str:
+    """A Lever posting as plain text: intro, list sections, closing. Also used by refetch."""
+    # Some postings leave descriptionPlain empty and only fill the HTML (PointClickCare): fall back to it.
+    intro = (j.get("descriptionPlain") or "").strip() or text(j.get("description"))
+    return "\n".join(filter(None, [intro, *(text(x.get("content")) for x in j.get("lists") or []),
+                                   (j.get("additionalPlain") or "").strip() or text(j.get("additional"))]))
+
+
 def lever(company: str, slug: str) -> list[dict]:
     rows = []
     for j in _get(f"https://api.lever.co/v0/postings/{slug}?mode=json"):
@@ -105,11 +113,7 @@ def lever(company: str, slug: str) -> list[dict]:
             continue
         sal = j.get("salaryRange") or {}
         pay = (sal.get("min"), sal.get("max"), INTERVAL.get(sal.get("interval")), sal.get("currency")) if sal else None
-        # Some postings leave descriptionPlain empty and only fill the HTML (PointClickCare): fall back to it.
-        intro = (j.get("descriptionPlain") or "").strip() or text(j.get("description"))
-        body = "\n".join(filter(None, [intro, *(text(x.get("content")) for x in j.get("lists") or []),
-                                       (j.get("additionalPlain") or "").strip() or text(j.get("additional"))]))
-        rows.append(_row(company, j["text"], loc, _day(j.get("createdAt")), j["hostedUrl"], body,
+        rows.append(_row(company, j["text"], loc, _day(j.get("createdAt")), j["hostedUrl"], lever_text(j),
                          cat.get("commitment"), j.get("workplaceType"), pay))
     return rows
 

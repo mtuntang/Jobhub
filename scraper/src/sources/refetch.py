@@ -20,6 +20,8 @@ from jobspy.indeed.constant import headers as indeed_headers
 from jobspy.model import Country, DescriptionFormat, ScraperInput, Site
 from jobspy.util import RequestsRotating, TLSRotating, create_session, description_fields
 
+from src.sources.ats import lever_text
+
 BATCH = 25
 INDEED_API = "https://apis.indeed.com/graphql"
 INDEED_QUERY = "query J { jobData(jobKeys: %s) { results { job { key description { html } } } } }"
@@ -77,15 +79,8 @@ def _lever(urls: list[str]) -> dict[str, str]:
             continue
         try:
             r = requests.get(f"https://api.lever.co/v0/postings/{m[1]}/{m[2]}", timeout=20)
-            if r.ok:
-                p = r.json()
-                intro = (p.get("descriptionPlain") or "").strip() or re.sub("<[^>]+>", " ", p.get("description") or "")
-                parts = [intro] + [
-                    f"{x.get('text', '')}\n{re.sub('<[^>]+>', ' ', x.get('content', ''))}" for x in p.get("lists") or []
-                ] + [p.get("additionalPlain")]
-                body = "\n\n".join(s.strip() for s in parts if s and s.strip())
-                if body:
-                    out[url] = body
+            if r.ok and (body := lever_text(r.json())):
+                out[url] = body
         except Exception as e:
             print(f"  refetch lever: {url} failed ({type(e).__name__})")
     return out
