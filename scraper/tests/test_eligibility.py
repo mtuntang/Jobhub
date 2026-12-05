@@ -115,7 +115,7 @@ class ApplyTest(unittest.TestCase):
         os.environ["JEV_RPM"] = "60000"  # no real pacing in tests
         try:
             seen = []
-            add_eligibility(pd.DataFrame(rows), {},
+            add_eligibility(pd.DataFrame(rows), {}, api_key="k",
                             ask=lambda s, k, *rest: seen.append(s) or {"open_to_masters": 0.9})
             self.assertEqual(len(seen), 5)  # all five, not the default cap
         finally:
@@ -153,6 +153,11 @@ class ApplyTest(unittest.TestCase):
     def test_off_without_a_key(self):
         out = add_eligibility(self.df(), {}, api_key="", ask=lambda s, k, *rest: {"open_to_masters": 0.9})
         self.assertTrue(out["elig"].isna().all())
+
+    def test_off_keeps_previous_answers(self):
+        known = {"a": {"level": "masters", "elig": "open", "elig_p": 0.9, "coop": "yes", "coop_p": 0.96}}
+        out = add_eligibility(self.df(), known, api_key="", ask=lambda *a: self.fail("asked with no key"))
+        self.assertEqual((out.at[0, "level"], out.at[0, "elig"], out.at[0, "coop"]), ("masters", "open", "yes"))
 
     def test_a_failed_call_leaves_the_row_unclassified(self):
         def boom(state, key, *rest):

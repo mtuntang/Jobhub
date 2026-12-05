@@ -225,24 +225,25 @@ def add_eligibility(df: pd.DataFrame, known: dict, api_key: str | None = None, a
     df = df.assign(level=None, elig=None, elig_p=None, coop=None, coop_p=None)
     if "reqs" in df:
         df["reqs"] = df["reqs"].astype(object)  # reconcile() writes lists back into it
+    known = {u: v for u, v in known.items() if v and v.get("level")}
+    # Reused even with the layer off: a run without a key must not wipe the answers already paid for.
+    for i in df.index[df["job_url"].isin(known)]:  # reuse answers from previous runs, co-op one included
+        if in_scope(df.loc[i]):  # a posting now classed full-time drops its old answer
+            for k in ANSWERS:
+                df.at[i, k] = known[df.at[i, "job_url"]].get(k)
     if api_key is not None:  # an explicit key (or "" for off) wins over the environment
         conf = (TYPESAFE_API, api_key, os.getenv("JEV_MODEL", "jev-1.14.0")) if api_key else None
     else:
         conf = provider()
     if not conf:
         print("  eligibility layer off (no TYPESAFE_API_KEY or OPENROUTER_API_KEY)")
-        return df
+        return reconcile(df)
     endpoint, key, model = conf
     min_open, min_excl, min_coop, max_per_run, rpm = settings()
 
-    known = {u: v for u, v in known.items() if v and v.get("level")}
     if os.getenv("JEV_REFRESH", "").lower() in ("1", "true", "yes"):
         print("  eligibility layer: JEV_REFRESH set, asking again about postings that already have an answer")
         known = {}
-    for i in df.index[df["job_url"].isin(known)]:  # reuse answers from previous runs, co-op one included
-        if in_scope(df.loc[i]):  # a posting now classed full-time drops its old answer
-            for k in ANSWERS:
-                df.at[i, k] = known[df.at[i, "job_url"]].get(k)
 
     def text(i) -> str:  # a missing description is NaN, and str(NaN) would send Jev the word "nan"
         d = df.at[i, "description"] if "description" in df else None
