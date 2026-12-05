@@ -4,10 +4,10 @@ import pandas as pd
 
 # The fields the client reads; keeps jobs.json small (descriptions are not published).
 # kind..scraped come from details.enrich(); `scraped` is the last run that saw the job.
+# eligibility.label_rows() adds its answers (level, elig, coop...) after the merge.
 COLUMNS = [
     "title", "company", "location", "date_posted", "job_url",
     "kind", "mode", "pay", "season", "months", "stack", "reqs", "scraped", "source",
-    "elig", "elig_p", "coop", "coop_p",  # second-layer answers (see eligibility.py)
 ]
 MAX_AGE_DAYS = 7  # default; main.py reads MAX_AGE_DAYS from the env
 # Trailing words that vary between boards for one employer ("L3Harris" vs "L3Harris Technologies").
