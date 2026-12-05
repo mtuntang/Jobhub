@@ -8,7 +8,7 @@ os.environ.setdefault("JEV_RPM", "60000")  # settings() reads at call time; test
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from src.processors.eligibility import (  # noqa: E402
-    add_eligibility, coop, excerpt, label, label_rows, needs_asking, previous_answers,
+    add_eligibility, coop, excerpt, label_rows, level, needs_asking, previous_answers,
 )
 
 
@@ -33,10 +33,10 @@ class LabelTest(unittest.TestCase):
         self.assertEqual(coop(0.5), "unclear")
 
     def test_thresholds(self):
-        self.assertEqual(label({"open_to_masters": 0.93}), "open")
-        self.assertEqual(label({"open_to_masters": 0.05, "undergrad_only": 0.94}), "no")
-        self.assertEqual(label({"open_to_masters": 0.45, "undergrad_only": 0.5}), "unclear")
-        self.assertEqual(label({"no_statement": 1.0}), "unclear")  # says nothing: no claim either way
+        self.assertEqual(level({"open_to_masters": 0.93})[0], "masters")
+        self.assertEqual(level({"open_to_masters": 0.05, "undergrad_only": 0.94})[0], "undergrad")
+        self.assertEqual(level({"open_to_masters": 0.45, "undergrad_only": 0.5})[0], "unstated")
+        self.assertEqual(level({"no_statement": 1.0})[0], "unstated")  # says nothing: no claim either way
 
 
 class NeedsAskingTest(unittest.TestCase):

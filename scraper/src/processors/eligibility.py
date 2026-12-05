@@ -1,4 +1,4 @@
-"""Second layer for eligibility: ask Jev about the postings the rules left undecided.
+"""Second layer for eligibility: ask Jev about every listed posting that isn't full-time.
 
 The rules in details.py read titles and keyword patterns. Half of the student postings say nothing
 matchable about who may apply, a few say "Co-Op" while requiring a Master's, and some misread a floor
@@ -106,11 +106,6 @@ def level(probabilities: dict, min_open: float = 0.60, min_excl: float = 0.90) -
     return "unstated", p["no_statement"]
 
 
-def label(probabilities: dict, min_open: float = 0.60, min_excl: float = 0.90) -> str:
-    """open / no / unclear: can a Master's student apply."""
-    return ELIG[level(probabilities, min_open, min_excl)[0]]
-
-
 def coop(coop_required: float, min_coop: float = 0.75) -> str:
     """School co-op program required, not required, or not stated clearly enough to say."""
     if coop_required >= min_coop:
@@ -137,7 +132,8 @@ def model_for(endpoint: str, model: str) -> str:
     return re.sub(r"^(typesafe/jev-\d+\.\d+)\.\d+$", r"\1", name)
 
 
-RETRYABLE = (401, 429, 500, 502, 503, 504)  # OpenRouter reports per-minute throttling as 401 too
+# Not 401: a bad key would sleep 15 s per posting. A rare throttling 401 leaves the row for the next run.
+RETRYABLE = (429, 500, 502, 503, 504)
 
 
 def limiter(rpm: int):

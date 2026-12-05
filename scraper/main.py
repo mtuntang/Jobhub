@@ -195,8 +195,8 @@ def main() -> int:
         found = refetch(missing, PROXIES)
         texts.update(found)
         print(f"Refetched {len(found)} of {len(missing)} missing descriptions by job id")
-    # Second layer, after merge so nothing pruned or deduped is paid for: ask Jev about student postings the
-    # rules couldn't decide, this run's and older ones alike, using the stored text (no-op without a key).
+    # Second layer, after merge so nothing pruned or deduped is paid for: ask Jev about every posting that isn't
+    # full-time and has no answer yet, this run's and older ones alike, using the stored text (no-op without a key).
     rows = label_rows(rows, previous_answers(old), texts)
 
     save(s3, rows, etag)
