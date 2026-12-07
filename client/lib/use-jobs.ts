@@ -28,7 +28,6 @@ export function useJobs() {
   const [state, setState] = useState<LoadState>('loading');
 
   const load = useCallback(() => {
-    setState('loading');
     fetchJobs().then(
       (rows) => {
         setJobs(rows);
@@ -42,5 +41,9 @@ export function useJobs() {
   }, []);
 
   useEffect(load, [load]);
-  return { jobs, state, reload: load };
+  const reload = () => {
+    setState('loading');
+    load();
+  };
+  return { jobs, state, reload };
 }

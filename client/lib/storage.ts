@@ -18,6 +18,8 @@ export function useStored<T>(key: string, parse: (raw: string | null) => T) {
 
   useEffect(() => {
     try {
+      // Read after mount, not in useState: the static HTML has no localStorage, and hydration must match it.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setValue(parse(localStorage.getItem(key)));
     } catch {
       // storage disabled (private mode, blocked cookies): state just won't persist
