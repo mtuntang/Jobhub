@@ -36,6 +36,13 @@ class DetailsTest(unittest.TestCase):
         self.assertEqual(kind("Developer", "Join our 8-month co-op term. Currently pursuing a Bachelor's degree", ""),
                          "Co-op")
 
+    def test_kind_co_op_or_internship_titles(self):
+        # indeed jk=92b5dd6bff692462 (BDO): either kind of student may apply, so the posting is both
+        self.assertEqual(kind("Co-op or Intern, Full-Stack Developer (January 2027)", "", ""), "Co-op / Internship")
+        self.assertEqual(kind("Risk Management - Intern / Co-Op", "", ""), "Co-op / Internship")
+        self.assertEqual(kind("Software Engineer Co-op", "", ""), "Co-op")
+        self.assertEqual(kind("Data Intern", "", ""), "Internship")
+
     def test_kind(self):
         self.assertEqual(kind("Software Engineer Co-op", "", ""), "Co-op")
         self.assertEqual(kind("Stagiaire en développement cloud", "", ""), "Internship")

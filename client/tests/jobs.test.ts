@@ -239,3 +239,18 @@ test('lateScrape gives the last scrape date only for postings a week or more old
   assert.equal(lateScrape({ date_posted: null, scraped: '2026-12-03' }), shortDate('2026-12-03'));
   assert.equal(lateScrape({ date_posted: '2026-11-01', scraped: null }), null);
 });
+
+test('a co-op or internship posting matches both the co-op and the internship filter', () => {
+  const both = job({ job_url: 'b', kind: 'Co-op / Internship' });
+  for (const type of ['student', 'Co-op', 'Internship']) {
+    assert.deepEqual(filterJobs([both], { ...EMPTY_FILTERS, type }, now), [both], type);
+  }
+  assert.deepEqual(filterJobs([both], { ...EMPTY_FILTERS, type: 'other' }, now), []);
+});
+
+test('degreeVerdict says no degree level is stated only when the reading is sure and no rule disagrees', () => {
+  const unstated = { level: 'unstated', elig: 'unclear' } as const;
+  assert.deepEqual(degreeVerdict(job({ ...unstated, elig_p: 0.98 })), { text: 'No degree level stated', tone: 'unstated' });
+  assert.equal(degreeVerdict(job({ ...unstated, elig_p: 0.57 })), null);
+  assert.equal(degreeVerdict(job({ ...unstated, elig_p: 0.98, reqs: ['Undergrad only'] })), null);
+});
