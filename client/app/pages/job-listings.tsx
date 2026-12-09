@@ -505,10 +505,12 @@ function JobDetails({ job, showKind }: { job: Job; showKind: boolean }) {
             >
               {degree.text}
               {typeof job.elig_p === 'number' && (
+                // A bare "95%" read like a match score; it is how sure the model is of this label.
                 <span
-                  className={`ml-1 font-normal tabular-nums ${degree.tone === 'open' ? 'text-emerald-700' : 'text-stone-600'}`}
+                  title="How sure the model reading the posting is of this answer"
+                  className={`ml-1 cursor-help font-normal tabular-nums ${degree.tone === 'open' ? 'text-emerald-700' : 'text-stone-600'}`}
                 >
-                  {Math.round(job.elig_p * 100)}%
+                  {Math.round(job.elig_p * 100)}%<span className="sr-only"> sure</span>
                 </span>
               )}
             </li>
