@@ -105,8 +105,7 @@ function Panel({ jobs, state, reload, summary, codes, audience }: PanelProps) {
           {state === 'ready' ? (
             <>
               <strong className="tabular-nums">{total}</strong> {students ? 'student' : 'full-time'} postings from{' '}
-              <strong className="tabular-nums">{nf.format(summary.employers.length)}</strong> employers, each tagged
-              with {students ? 'term, pay, stack and requirements' : 'pay, work mode, stack and requirements'}.
+              <strong className="tabular-nums">{nf.format(summary.employers.length)}</strong> employers.
               {students && (
                 <>
                   {' '}
