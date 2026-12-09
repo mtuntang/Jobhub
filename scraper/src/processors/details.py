@@ -95,8 +95,11 @@ REQUIREMENTS = [
         r"(enrolled|registered|participating) in an? (recognized |accredited |approved |university |"
         r"post-secondary )?co-?op(erative)?( education)? program|co-op work term through your (school|institution)", _R)),
     ("Must return to school after", re.compile(r"return\w* to (full[- ]time )?(in[- ]person )?(school|studies)", _R)),
+    # Not "English or French essential" (either will do), not "English (required) and French (preferred)" (the
+    # "required" is English's), not "French translations when required" (if needed).
     ("French required", re.compile(
-        r"\b(french|bilingual\w*)\b[^.\n]{0,60}?\b(is |are )?(?<!not )(required|essential|mandatory)\b|"
+        r"(?<!english or )\b(french|bilingual\w*)\b(?:(?!\bor english\b|\benglish\s*\((required|essential|mandatory)\))[^.\n]){0,60}?"
+        r"\b(is |are )?(?<!not )(?<!when )(?<!where )(?<!if )(required|essential|mandatory)\b|"
         r"\bmust (be able to )?(speak|read|write|communicate)[^.\n]{0,30}\bfrench\b", _R)),
     ("Driver's licence", re.compile(r"driver'?s?'? licen[cs]e", _R)),
     ("Background check", re.compile(r"background (check|screening)|criminal record check|police (clearance|check)", _R)),

@@ -154,6 +154,9 @@ class DetailsTest(unittest.TestCase):
         for required in [
             "Bilingual in French is Required, English is preferred.",
             "Bilingualism (French and English) is required",
+            # indeed jk=4d86db4c3b2e0c09: a bracket after English that isn't the requirement word
+            "Fluency in both French and English (written and spoken) is required, as this role involves regular "
+            "interaction with partners",
             "Fluency in English and French (spoken and written) required",
             "Language: * French (required)",
             "Must be able to speak and write fluent English and French",
