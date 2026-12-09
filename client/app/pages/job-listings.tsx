@@ -283,14 +283,15 @@ export default function JobListings() {
         {state === 'ready' && shown.length > 0 && (
           <ul className="mt-3 divide-y divide-custom-black/15 border-2 border-custom-black bg-white">
             {shown.map((job) => (
-              <li key={job.job_url} className="flex items-start">
+              // Phones: the button goes under the posting, so the title gets the full width instead of ~60% of it.
+              <li key={job.job_url} className="flex flex-col sm:flex-row sm:items-start">
                 <a
                   href={job.job_url}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => markClicked(job.job_url, true)}
                   onAuxClick={(e) => e.button === 1 && markClicked(job.job_url, true)}
-                  className="group min-w-0 flex-1 py-4 pl-4 pr-2 transition-colors hover:bg-custom-black/[0.04] focus-visible:bg-custom-black/[0.04]"
+                  className="group min-w-0 flex-1 pb-2 pl-4 pr-4 pt-4 transition-colors hover:bg-custom-black/[0.04] focus-visible:bg-custom-black/[0.04] sm:pb-4 sm:pr-2"
                 >
                   <h2
                     className={`font-semibold group-hover:underline ${clicked.has(job.job_url) ? 'text-stone-600' : ''}`}
@@ -309,7 +310,7 @@ export default function JobListings() {
                 <button
                   onClick={() => markApplied(job.job_url, !applied.has(job.job_url))}
                   aria-pressed={applied.has(job.job_url)}
-                  className={`mr-3 mt-4 inline-flex shrink-0 items-center gap-1 rounded-sm border-2 px-3 py-1 text-sm font-semibold transition-colors ${
+                  className={`mb-4 ml-4 inline-flex shrink-0 items-center gap-1 self-start rounded-sm border-2 px-3 py-2 text-sm font-semibold transition-colors sm:mb-0 sm:ml-0 sm:mr-3 sm:mt-4 sm:py-1 ${
                     applied.has(job.job_url)
                       ? 'border-custom-black bg-custom-black text-white hover:bg-black'
                       : 'border-custom-black bg-paper text-custom-black hover:bg-custom-black/[0.06]'
@@ -498,6 +499,8 @@ function JobDetails({ job, showKind }: { job: Job; showKind: boolean }) {
   const posted = shortDate(job.date_posted);
   const scraped = stillListed(job);
   const degree = degreeVerdict(job);
+  // The amber tag already says it, so the rule's copy of the co-op requirement is dropped.
+  const reqs = (job.reqs ?? []).filter((req) => !(job.coop === 'yes' && req === 'School co-op program required'));
   return (
     <>
       {((showKind && job.kind) || facts.length > 0) && (
@@ -526,49 +529,53 @@ function JobDetails({ job, showKind }: { job: Job; showKind: boolean }) {
           {job.stack.join(' · ')}
         </p>
       ) : null}
-      {(degree || job.coop === 'yes') && (
-        <ul className="mt-2 flex flex-wrap items-center gap-1.5" aria-label="Eligibility">
-          {degree && (
-            <li
-              className={`${chip} ring-1 ring-inset ${
-                degree.tone === 'open'
-                  ? 'bg-emerald-50 text-emerald-900 ring-emerald-200'
-                  : 'bg-stone-100 text-stone-800 ring-stone-300'
-              }`}
-            >
-              {degree.text}
-              {typeof job.elig_p === 'number' && (
-                // A bare "95%" read like a match score; it is how sure the model is of this label.
-                <span
-                  title="How sure the model reading the posting is of this answer"
-                  className={`ml-1 cursor-help font-normal tabular-nums ${degree.tone === 'open' ? 'text-emerald-700' : 'text-stone-600'}`}
-                >
-                  {Math.round(job.elig_p * 100)}%<span className="sr-only"> sure</span>
-                </span>
-              )}
-            </li>
-          )}
-          {job.coop === 'yes' && (
-            <li className={`${chip} bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-200`}>
-              Co-op program required
-            </li>
-          )}
-        </ul>
-      )}
-      {job.reqs?.length ? (
+      {/* Who may apply and what the posting requires share one line: both can rule a job out. */}
+      {(degree || job.coop === 'yes' || reqs.length > 0) && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-semibold text-stone-600">Requires</span>
-          <ul className="contents">
-            {job.reqs
-              .filter((req) => !(job.coop === 'yes' && req === 'School co-op program required'))
-              .map((req) => (
-                <li key={req} className={`${chip} bg-white text-stone-700 ring-1 ring-inset ring-stone-300`}>
-                  {req}
+          {(degree || job.coop === 'yes') && (
+            <ul className="contents" aria-label="Eligibility">
+              {degree && (
+                <li
+                  className={`${chip} ring-1 ring-inset ${
+                    degree.tone === 'open'
+                      ? 'bg-emerald-50 text-emerald-900 ring-emerald-200'
+                      : 'bg-stone-100 text-stone-800 ring-stone-300'
+                  }`}
+                >
+                  {degree.text}
+                  {typeof job.elig_p === 'number' && (
+                    // A bare "95%" read like a match score; it is how sure the model is of this label.
+                    <span
+                      title="How sure the model reading the posting is of this answer"
+                      className={`ml-1 cursor-help font-normal tabular-nums ${degree.tone === 'open' ? 'text-emerald-700' : 'text-stone-600'}`}
+                    >
+                      {Math.round(job.elig_p * 100)}%<span className="sr-only"> sure</span>
+                    </span>
+                  )}
                 </li>
-              ))}
-          </ul>
+              )}
+              {job.coop === 'yes' && (
+                <li className={`${chip} bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-200`}>
+                  Co-op program required
+                </li>
+              )}
+            </ul>
+          )}
+          {reqs.length > 0 && (
+            // One group, so "Requires" wraps with its tags instead of ending a line on its own.
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-semibold text-stone-600">Requires</span>
+              <ul className="contents">
+                {reqs.map((req) => (
+                  <li key={req} className={`${chip} bg-white text-stone-700 ring-1 ring-inset ring-stone-300`}>
+                    {req}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
-      ) : null}
+      )}
       {(posted || scraped) && (
         <p className="mt-2 text-xs text-stone-600">
           {posted && (
