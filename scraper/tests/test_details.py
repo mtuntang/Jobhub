@@ -98,6 +98,71 @@ class DetailsTest(unittest.TestCase):
         self.assertEqual(requirements("students in 3rd or 4th year, or completed second year of study"),
                          ["2nd/3rd/4th year"])
 
+    def test_requirements_ignore_preferences(self):
+        # A preference is not a requirement: everyone may apply, so no tag may say otherwise.
+        # indeed jk=4774ff13e5277351, glassdoor jl=1010342185092 (and 4 more postings with the same sentence)
+        self.assertIsNone(requirements(
+            "We encourage all qualified applicants to apply, however preference will be given to Canadian citizens "
+            "and permanent residents of Canada."))
+        self.assertIsNone(requirements("A valid driver's licence is considered an asset"))  # glassdoor jl=1010343281787
+        self.assertIsNone(requirements("Valid Class 5 Drivers License is desirable, but not required"))  # jk=974a133bef040689
+        self.assertIsNone(requirements(  # glassdoor jl=1010311770274
+            "Depending on the requirements of the position, preference may be given to candidates who are able to "
+            "efficiently qualify for Government security clearances."))
+        self.assertIsNone(requirements(  # cohere (ashby)
+            "Security Clearance: Active Top Secret clearance strongly preferred; candidates eligible and willing to "
+            "obtain clearance will also be considered."))
+        self.assertIsNone(requirements("Preferred to have a Federal Reliability/Secret Security Clearance Certificate."))
+        self.assertIsNone(requirements("Preference will be given to students registered in a Co-Op program."))  # jk=25936435632aca0d
+        self.assertIsNone(requirements("BC Drivers License (preferred)"))
+        self.assertIsNone(requirements("Minimum GPA of 3.0 is preferred."))
+        self.assertIsNone(requirements("Preference will be given to 3rd year students."))
+        # Preferring one level still lets the other apply, so neither level gets an "only" tag.
+        self.assertIsNone(requirements(
+            "Open to undergraduate students. Preference will be given to students pursuing a Master's degree."))
+
+    def test_requirements_keep_stated_requirements_beside_preferences(self):
+        self.assertEqual(requirements("Must be a Canadian citizen or permanent resident."), ["Citizens / PR only"])
+        # glassdoor jl=1010336973865: the asset is English; French is required
+        self.assertEqual(requirements("French language is essential, proficiency in English is an asset."),
+                         ["French required"])
+        # indeed jk=67e235686c626e1b: "preferred" is the licence class, the licence itself is required
+        self.assertEqual(requirements(
+            "Have a valid Ontario Class Driver's License (preferred Class \"G\") with a reliable vehicle"),
+            ["Driver's licence"])
+        self.assertEqual(requirements("The ideal candidate must hold a valid driver's licence."), ["Driver's licence"])
+        self.assertEqual(requirements("Must be currently enrolled in a co-op program. Experience with SQL is an asset."),
+                         ["School co-op program required"])
+        # glassdoor jl=1010295781844: the preference after " / " is about the program, not returning to school
+        self.assertEqual(requirements(
+            "Must be currently enrolled AND returning to full-time studies after the work term / Environmental "
+            "Engineering program being preferred"), ["Must return to school after"])
+
+    def test_french_required_only_when_french_itself_is_required(self):
+        for either_or_aside in [
+            # indeed jk=a495ad18ef5c08ca: either language will do
+            "Although the position language requirement is English or French essential, we do encourage everyone "
+            "to improve their second language proficiency",
+            "French or English is required.",
+            # glassdoor jl=1010333334265: "required" is English's, French is only preferred
+            "Bilingualism in English (required) and French (preferred)",
+            "Coordinating French translations when required.",  # "when required" means if needed
+            "Explain processes in verbal form in English and French when required.",
+            "Supports conversation security and bilingual behaviour where required.",
+        ]:
+            self.assertIsNone(requirements(either_or_aside), either_or_aside)
+        for required in [
+            "Bilingual in French is Required, English is preferred.",
+            "Bilingualism (French and English) is required",
+            # indeed jk=4d86db4c3b2e0c09: a bracket after English that isn't the requirement word
+            "Fluency in both French and English (written and spoken) is required, as this role involves regular "
+            "interaction with partners",
+            "Fluency in English and French (spoken and written) required",
+            "Language: * French (required)",
+            "Must be able to speak and write fluent English and French",
+        ]:
+            self.assertEqual(requirements(required), ["French required"], required)
+
     def test_requirements_ignore_boilerplate(self):
         self.assertIsNone(requirements(
             "without regard to age, ancestry, citizenship status, disability. Legally eligible to work in Canada. "
