@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-04T08:16:17+00:00",
+  "generatedAt": "2026-12-09T08:37:53+00:00",
   "title": "Design System: JobHub",
   "extensions": {
     "colorMeta": {
@@ -308,6 +308,10 @@
       {
         "name": "lg",
         "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
       }
     ],
     "layout": {
@@ -371,11 +375,35 @@
       "description": "A posting set like a fair-booklet entry: hall code, billed employer, title and meta, verdict tags; 1px 15% ink dividers.",
       "html": "<ol class=\"ds-rows\"><li><a class=\"ds-row\" href=\"#\"><span class=\"ds-code\">A</span><span class=\"ds-bill\">Capital One</span><span><span class=\"ds-row-title\">Intern, Financial Analyst · Summer 2027</span><span class=\"ds-row-meta\">Internship · Toronto · Summer · $27/hr</span></span><span class=\"ds-row-tags\"><span class=\"ds-tag\">Master’s welcome</span></span></a></li><li><a class=\"ds-row\" href=\"#\"><span class=\"ds-code\">B</span><span class=\"ds-bill\">Alstom</span><span><span class=\"ds-row-title\">Data Analyst Intern (Winter 2027)</span><span class=\"ds-row-meta\">Co-op · Montréal · Winter</span></span><span class=\"ds-row-tags\"></span></a></li></ol>",
       "css": ".ds-rows{margin:0;padding:0;list-style:none;background:#f4f4f1;border-top:2px solid #1b1b1b;font-family:Archivo, system-ui, sans-serif;color:#1b1b1b;} .ds-rows li+li{border-top:1px solid rgba(27,27,27,.15);} .ds-row{display:grid;grid-template-columns:1.5rem minmax(0,13rem) minmax(0,1fr) auto;align-items:baseline;gap:4px 20px;padding:16px 0;color:inherit;text-decoration:none;} .ds-row:hover .ds-row-title{text-decoration:underline;text-underline-offset:.2em;} .ds-row:focus-visible{outline:2px solid #1b1b1b;outline-offset:2px;} .ds-code{display:grid;place-items:center;width:24px;height:24px;flex-shrink:0;background:#1b1b1b;color:#ffa31a;font-family:Archivo, system-ui, sans-serif;font-size:.75rem;font-weight:800;font-stretch:125%;letter-spacing:-.01em;} .ds-code{align-self:start;} .ds-bill{font-size:.875rem;font-weight:700;text-transform:uppercase;letter-spacing:.025em;} .ds-row-title{font-weight:600;} .ds-row-meta{display:block;margin-top:4px;font-size:.875rem;color:#57534e;} .ds-row-tags{display:flex;gap:6px;} .ds-tag{padding:2px 8px;border-radius:2px;background:#ecfdf5;color:#064e3b;box-shadow:inset 0 0 0 1px #6ee7b7;font-size:.75rem;font-weight:600;}"
+    },
+    {
+      "name": "Audience Toggle",
+      "kind": "custom",
+      "refersTo": "nav-link-active",
+      "description": "Two segments in one ink wall that split the whole site into Students and Full-time; the chosen half takes the orange tag.",
+      "html": "<div class=\"ds-toggle\" role=\"group\" aria-label=\"Show roles for\"><button type=\"button\" class=\"ds-toggle-seg\" aria-pressed=\"true\">Students</button><button type=\"button\" class=\"ds-toggle-seg\" aria-pressed=\"false\">Full-time</button></div>",
+      "css": ".ds-toggle{display:inline-flex;border:2px solid #1b1b1b;border-radius:2px;} .ds-toggle-seg{font-family:Archivo, system-ui, sans-serif;font-size:0.875rem;font-weight:600;line-height:1.43;padding:4px 12px;border:none;background:#f4f4f1;color:#1b1b1b;cursor:pointer;transition:background-color 150ms cubic-bezier(0.4,0,0.2,1);} .ds-toggle-seg:first-child{border-right:2px solid #1b1b1b;} .ds-toggle-seg[aria-pressed=\"true\"]{background:#ffa31a;} .ds-toggle-seg[aria-pressed=\"false\"]:hover{background:rgba(27,27,27,0.06);} .ds-toggle-seg:focus-visible{outline:2px solid #1b1b1b;outline-offset:2px;}"
+    },
+    {
+      "name": "Page Column",
+      "kind": "nav",
+      "refersTo": "nav-link-active",
+      "description": "The directory's persistent pagination: square boxes with shared 2px walls, the current page in the orange tag, ink step boxes at the ends. Vertical from 1280px, a bottom bar below.",
+      "html": "<nav aria-label=\"Pages\"><ol class=\"ds-pages\"><li><button type=\"button\" class=\"ds-page ds-step\" aria-label=\"Previous page\" disabled><svg viewBox=\"0 0 20 20\" fill=\"currentColor\" aria-hidden=\"true\" width=\"20\" height=\"20\"><path fill-rule=\"evenodd\" d=\"M14.77 12.79a.75.75 0 0 1-1.06-.02L10 8.83l-3.71 3.94a.75.75 0 1 1-1.08-1.04l4.25-4.5a.75.75 0 0 1 1.08 0l4.25 4.5a.75.75 0 0 1-.02 1.06Z\" clip-rule=\"evenodd\"/></svg></button></li><li><button type=\"button\" class=\"ds-page\" aria-current=\"page\">1</button></li><li><button type=\"button\" class=\"ds-page\">2</button></li><li><button type=\"button\" class=\"ds-page\">3</button></li><li class=\"ds-page ds-gap\" aria-hidden=\"true\"><span></span><span></span><span></span></li><li><button type=\"button\" class=\"ds-page\">61</button></li><li><button type=\"button\" class=\"ds-page ds-step\" aria-label=\"Next page\"><svg viewBox=\"0 0 20 20\" fill=\"currentColor\" aria-hidden=\"true\" width=\"20\" height=\"20\" style=\"transform:rotate(180deg)\"><path fill-rule=\"evenodd\" d=\"M14.77 12.79a.75.75 0 0 1-1.06-.02L10 8.83l-3.71 3.94a.75.75 0 1 1-1.08-1.04l4.25-4.5a.75.75 0 0 1 1.08 0l4.25 4.5a.75.75 0 0 1-.02 1.06Z\" clip-rule=\"evenodd\"/></svg></button></li></ol></nav>",
+      "css": ".ds-pages{display:inline-flex;flex-direction:column;list-style:none;margin:0;padding:0;} .ds-pages>li+li{margin-top:-2px;} .ds-page{display:grid;place-items:center;width:40px;height:36px;box-sizing:border-box;border:2px solid #1b1b1b;border-radius:0;background:#f4f4f1;color:#1b1b1b;font-family:Archivo, system-ui, sans-serif;font-size:0.875rem;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer;transition:background-color 150ms cubic-bezier(0.4,0,0.2,1),color 150ms;} .ds-page:hover{background:#1b1b1b;color:#fff;} .ds-page[aria-current=\"page\"]{background:#ffa31a;color:#1b1b1b;} .ds-step{background:#1b1b1b;color:#fff;} .ds-step:disabled{background:#f4f4f1;color:#a8a29e;cursor:not-allowed;} .ds-page:focus-visible{outline:2px solid #1b1b1b;outline-offset:2px;} .ds-gap{cursor:default;color:#57534e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;} .ds-gap:hover{background:#f4f4f1;color:#57534e;} .ds-gap span{width:3px;height:3px;background:currentColor;}"
+    },
+    {
+      "name": "Directory Filter",
+      "kind": "input",
+      "refersTo": "input-search",
+      "description": "A paper select in a 2px ink wall; once a value is set it takes the orange tag fill and weight 600, so active filters read at a glance.",
+      "html": "<div class=\"ds-filters\"><select class=\"ds-filter\" aria-label=\"Province\"><option>All provinces</option></select><select class=\"ds-filter ds-filter-set\" aria-label=\"Role\"><option>Data</option></select></div>",
+      "css": ".ds-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;} .ds-filter{width:100%;box-sizing:border-box;font-family:Archivo, system-ui, sans-serif;font-size:1rem;color:#1b1b1b;background:#f4f4f1;border:2px solid #1b1b1b;border-radius:2px;padding:8px 12px;} .ds-filter:focus{background:#fff;} .ds-filter:focus-visible{outline:2px solid #1b1b1b;outline-offset:2px;} .ds-filter-set{background:#ffa31a;font-weight:600;}"
     }
   ],
   "narrative": {
     "northStar": "The Fair That Never Closes",
-    "overview": "JobHub is set as the wayfinding of a career fair: the venue's \"you are here\" panel, a ruled floor plan of halls, and the printed exhibitor directory behind it. Signage orange owns whole regions the way a venue panel does; ink draws the plan in hard rules; neutral paper carries the printed pages. Nothing floats, nothing glows. Structure is drawn, not implied.\n\nDensity follows the printed fair booklet: rows of exhibitors, agate billing of every employer, counts set in tabular figures. Data is the decoration. Booths on the plan are a real unit (one square is ten postings) and their ink is a real reading (freshness), so the most graphic element on the page is also a chart. One family, Archivo, speaks in two voices: stretched and heavy for signage, normal width for everything you read.\n\nThe directory at `/jobs/` shares the header, ground and signage type, but its list, fields and chips still carry pre-world styling (soft 12px cards, pill toggles, an orange focus glow). Those are not the system; new work on that surface should move toward the walls, tags and radii recorded here.",
+    "overview": "JobHub is set as the wayfinding of a career fair: the venue's \"you are here\" panel, a ruled floor plan of halls, and the printed exhibitor directory behind it. Signage orange owns whole regions the way a venue panel does; ink draws the plan in hard rules; neutral paper carries the printed pages. Nothing floats, nothing glows. Structure is drawn, not implied.\n\nDensity follows the printed fair booklet: rows of exhibitors, agate billing of every employer, counts set in tabular figures. Data is the decoration. Booths on the plan are a real unit (one square is ten postings) and their ink is a real reading (freshness), so the most graphic element on the page is also a chart. One family, Archivo, speaks in two voices: stretched and heavy for signage, normal width for everything you read.\n\nThe directory at `/jobs/` now uses the system's walls, tags and focus outline for its filters, list frame, notices and buttons. Its job-detail chips (kind, facts, requirements) still use their earlier light tints; move them toward ink-outline tags when that surface is next touched.",
     "keyCharacteristics": [
       "Orange as a field, never a sliver: the plan panel and the active nav tag.",
       "Ink 2px walls as the only structural device; no shadows, no cards floating on cards.",
@@ -412,7 +440,7 @@
       },
       {
         "name": "The Printed Plan Rule",
-        "body": "Nothing casts a shadow, blurs, or floats. If something needs to stand apart, draw a wall around it or change its ground.",
+        "body": "Nothing casts a shadow, blurs, or floats. If something needs to stand apart, draw a wall around it or change its ground. The one sanctioned exception is the directory's page controls, which the owner asked to be persistent: they are fixed to the window edge but still drawn flat, walled and shadowless (see Page Column).",
         "section": "elevation"
       },
       {
