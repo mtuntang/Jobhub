@@ -121,6 +121,31 @@ OR_HIGHER = re.compile(r"\bor (higher|above|greater|more advanced|graduate|maste
 def _near(text: str, m: re.Match, context: re.Pattern, before: int, after: int = 0) -> bool:
     return bool(context.search(text[max(0, m.start() - before): m.end() + after]))
 
+
+# A preference is not a requirement: "preference will be given to Canadian citizens", "a driver's licence is an
+# asset", "Secret clearance strongly preferred". Soft wording counts before the match back to the sentence start
+# (unless a "must"/"required" follows it), and after the match up to the next comma, bracket, " / " or sentence end, so
+# "French is essential, English is an asset" and "licence (preferred Class G)" keep their tags.
+SOFT = re.compile(
+    r"\bprefer(red|ence|ably|ential)?\b|\bideal(ly)?\b|\b(an?|is an?) (asset|plus|bonus)\b|\bnice to have\b|"
+    r"\bdesir(ed|able)\b|\bnot (a )?(required|requirement|mandatory|necessary)\b|\boptional\b", re.I)
+HARD = re.compile(r"\b(must|required?|requirements?|mandatory|essential|need to|have to)\b", re.I)
+SENTENCE_END = re.compile(r"[.;!?\n•]")
+# A bracket holding only a preference word belongs to the item before it; "(preferred Class G)" names something else.
+PREFERRED_ASIDE = re.compile(r"\s*\((strongly |highly )?(preferred|an asset|asset|a plus|nice to have|optional|desirable)\)", re.I)
+
+
+def _stated(text: str, m: re.Match) -> bool:
+    """True when the sentence around this match states a requirement, False when it only states a preference."""
+    start = max((e.end() for e in SENTENCE_END.finditer(text, 0, m.start())), default=0)
+    soft_before = list(SOFT.finditer(text, start, m.start()))
+    if soft_before and not HARD.search(text, soft_before[-1].end(), m.start()):
+        return False
+    if PREFERRED_ASIDE.match(text, m.end()):
+        return False
+    after = re.split(r"[,.;!?\n(•]| / ", text[m.end():], maxsplit=1)[0]
+    return not SOFT.search(after)
+
 GPA = re.compile(
     r"\bminimum\b[^.\n]{0,30}?\b(?:GPA|average|grade)\b[^.\n]{0,20}?(\d\.\d{1,2}|\d{2}\s?%)|"
     r"(\d\.\d{1,2})\s*(?:/\s*4(?:\.0)?\s*)?(?:cumulative |overall )?GPA\b", re.I)
@@ -128,16 +153,19 @@ GPA = re.compile(
 
 def requirements(text: str) -> list[str] | None:
     """Short eligibility notes found in a posting (clearance, citizenship, program, year, GPA...)."""
-    found = [label for label, pattern in REQUIREMENTS if pattern.search(text)]
+    found = [label for label, pattern in REQUIREMENTS if any(_stated(text, m) for m in pattern.finditer(text))]
     studying = [m for m in UNDERGRAD.finditer(text) if _near(text, m, STUDYING, 50)]
     floor = any(_near(text, m, OR_HIGHER, 0, 40) for m in studying)  # "undergraduate or higher": every level
-    under = bool(studying)
-    grad = any(_near(text, m, STUDYING, 50) for m in GRAD.finditer(text))
-    if under != grad and not floor:  # both mentioned means either is fine
-        found.append("Undergrad only" if under else "Grad students only (Master's/PhD)")
+    grads = [m for m in GRAD.finditer(text) if _near(text, m, STUDYING, 50)]
+    # A level only gets an "only" tag when it is stated and the other level isn't mentioned at all: preferring
+    # Master's students still lets undergrads apply.
+    if any(_stated(text, m) for m in studying) and not grads and not floor:
+        found.append("Undergrad only")
+    elif any(_stated(text, m) for m in grads) and not studying:
+        found.append("Grad students only (Master's/PhD)")
     years = []
     for m in YEAR.finditer(text):
-        if not _near(text, m, STUDY_YEAR, 40, 40):
+        if not _near(text, m, STUDY_YEAR, 40, 40) or not _stated(text, m):
             continue
         for y in filter(None, (m[1], m[2])):
             y = ORDINAL.get(y.lower(), y.lower())
@@ -146,7 +174,7 @@ def requirements(text: str) -> list[str] | None:
     if years:
         years.sort(key=["1st", "2nd", "3rd", "4th", "final"].index)
         found.append(f"{'/'.join(years)} year")
-    if m := GPA.search(text):
+    if m := next((g for g in GPA.finditer(text) if _stated(text, g)), None):
         value = (m[1] or m[2]).replace(" ", "")
         found.append(f"Min average {value}" if value.endswith("%") else f"Min GPA {value}")
     return found or None

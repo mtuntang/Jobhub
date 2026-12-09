@@ -114,6 +114,7 @@ class DetailsTest(unittest.TestCase):
             "obtain clearance will also be considered."))
         self.assertIsNone(requirements("Preferred to have a Federal Reliability/Secret Security Clearance Certificate."))
         self.assertIsNone(requirements("Preference will be given to students registered in a Co-Op program."))  # jk=25936435632aca0d
+        self.assertIsNone(requirements("BC Drivers License (preferred)"))
         self.assertIsNone(requirements("Minimum GPA of 3.0 is preferred."))
         self.assertIsNone(requirements("Preference will be given to 3rd year students."))
         # Preferring one level still lets the other apply, so neither level gets an "only" tag.
@@ -132,6 +133,10 @@ class DetailsTest(unittest.TestCase):
         self.assertEqual(requirements("The ideal candidate must hold a valid driver's licence."), ["Driver's licence"])
         self.assertEqual(requirements("Must be currently enrolled in a co-op program. Experience with SQL is an asset."),
                          ["School co-op program required"])
+        # glassdoor jl=1010295781844: the preference after " / " is about the program, not returning to school
+        self.assertEqual(requirements(
+            "Must be currently enrolled AND returning to full-time studies after the work term / Environmental "
+            "Engineering program being preferred"), ["Must return to school after"])
 
     def test_requirements_ignore_boilerplate(self):
         self.assertIsNone(requirements(
