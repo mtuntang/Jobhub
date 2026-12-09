@@ -21,7 +21,7 @@ import {
   PROVINCES,
   ROLES,
   shortDate,
-  stillListed,
+  lateScrape,
   TYPES,
   type Audience,
   type Filters,
@@ -520,7 +520,7 @@ function JobDetails({ job, showKind }: { job: Job; showKind: boolean }) {
     ] as const
   ).filter(([, text]) => text) as [keyof typeof TAG, string][];
   const posted = shortDate(job.date_posted);
-  const scraped = stillListed(job);
+  const scraped = lateScrape(job);
   const degree = degreeVerdict(job);
   // The amber tag already says it, so the rule's copy of the co-op requirement is dropped.
   const reqs = (job.reqs ?? []).filter((req) => !(job.coop === 'yes' && req === 'School co-op program required'));
@@ -590,10 +590,10 @@ function JobDetails({ job, showKind }: { job: Job; showKind: boolean }) {
               Posted <time dateTime={job.date_posted!.slice(0, 10)}>{posted}</time>
             </>
           )}
-          {posted && scraped && ' · still listed '}
+          {posted && scraped && ' · scraped '}
           {scraped && (
             <>
-              {!posted && 'Still listed '}
+              {!posted && 'Scraped '}
               <time dateTime={job.scraped!}>{scraped}</time>
             </>
           )}

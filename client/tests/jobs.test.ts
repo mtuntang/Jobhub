@@ -15,7 +15,7 @@ import {
   place,
   provinceOf,
   shortDate,
-  stillListed,
+  lateScrape,
   summarize,
   type Job,
 } from '../lib/jobs.ts';
@@ -232,10 +232,10 @@ test('place drops the country every row shares, and keeps a bare Canada', () => 
   assert.equal(place(null), '');
 });
 
-test('stillListed names the last sighting only for postings a week or more old', () => {
-  assert.equal(stillListed({ date_posted: '2026-12-03', scraped: '2026-12-04' }), null);
-  assert.equal(stillListed({ date_posted: '2026-11-27', scraped: '2026-12-03' }), null);
-  assert.equal(stillListed({ date_posted: '2026-11-26', scraped: '2026-12-03' }), shortDate('2026-12-03'));
-  assert.equal(stillListed({ date_posted: null, scraped: '2026-12-03' }), shortDate('2026-12-03'));
-  assert.equal(stillListed({ date_posted: '2026-11-01', scraped: null }), null);
+test('lateScrape gives the last scrape date only for postings a week or more old', () => {
+  assert.equal(lateScrape({ date_posted: '2026-12-03', scraped: '2026-12-04' }), null);
+  assert.equal(lateScrape({ date_posted: '2026-11-27', scraped: '2026-12-03' }), null);
+  assert.equal(lateScrape({ date_posted: '2026-11-26', scraped: '2026-12-03' }), shortDate('2026-12-03'));
+  assert.equal(lateScrape({ date_posted: null, scraped: '2026-12-03' }), shortDate('2026-12-03'));
+  assert.equal(lateScrape({ date_posted: '2026-11-01', scraped: null }), null);
 });

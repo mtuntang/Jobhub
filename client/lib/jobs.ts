@@ -352,9 +352,9 @@ export function place(location: string | null | undefined): string {
   return loc.replace(/,\s*Canada$/i, '') || loc;
 }
 
-// A posting a week or more old that the last run still saw: an employer feed's role that is still open. A newer gap
-// is just the next run seeing it again, and saying so on every card is noise.
-export function stillListed(job: Pick<Job, 'date_posted' | 'scraped'>): string | null {
+// The last scrape that saw a posting, shown only when it is a week or more after the posting date. It says when we
+// last saw the posting, not that it is still open; a closer gap is just the next run seeing it again.
+export function lateScrape(job: Pick<Job, 'date_posted' | 'scraped'>): string | null {
   const [y, m, d] = (job.scraped ?? '').slice(0, 10).split('-').map(Number);
   if (!y || !m || !d) return null;
   const gap = daysAgo(job.date_posted ?? null, new Date(y, m - 1, d));
