@@ -215,6 +215,7 @@ export default function JobListings() {
               (filtered.length
                 ? `${nf.format((current - 1) * PAGE + 1)}–${nf.format((current - 1) * PAGE + shown.length)} of ${nf.format(filtered.length)} ${COPY[audience].noun}` +
                   (filtered.length < scoped.length ? ` (${nf.format(scoped.length)} in all)` : '') +
+                  ', newest first' +
                   (pages > 1 ? ` · page ${current} of ${pages}` : '')
                 : `0 of ${nf.format(scoped.length)} ${COPY[audience].noun}`)}
           </p>
