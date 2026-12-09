@@ -22,7 +22,6 @@ import {
   ROLES,
   shortDate,
   stillListed,
-  STUDENT_KINDS,
   TYPES,
   type Audience,
   type Filters,
@@ -491,11 +490,35 @@ function Notice({ title, children }: { title?: string; children: React.ReactNode
 
 const chip = 'rounded-sm px-2 py-0.5 text-xs font-medium';
 
+// One colour per question a tag answers, so the eye learns where to look: what kind of job (the venue's own
+// orange and ink), where you'd work (sky), what it pays (violet), what can rule you out (rose). Emerald and amber
+// stay reserved for the two eligibility verdicts, and the text always says the same thing as the colour.
+const TAG = {
+  'Co-op': 'bg-custom-orange font-semibold text-custom-black',
+  Internship: 'bg-custom-black font-semibold text-white',
+  kind: 'bg-white font-semibold text-custom-black ring-1 ring-inset ring-custom-black', // part-time, contract
+  mode: 'bg-sky-50 text-sky-900 ring-1 ring-inset ring-sky-300',
+  pay: 'bg-violet-50 font-semibold tabular-nums text-violet-900 ring-1 ring-inset ring-violet-300',
+  term: 'bg-stone-100 tabular-nums text-stone-800 ring-1 ring-inset ring-stone-300',
+  masters: 'bg-emerald-50 text-emerald-900 ring-1 ring-inset ring-emerald-200',
+  closed: 'bg-stone-100 text-stone-800 ring-1 ring-inset ring-stone-300',
+  coop: 'bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-200',
+  requires: 'bg-rose-50 text-rose-900 ring-1 ring-inset ring-rose-300',
+} as const;
+// The rules' own degree tags are the same answer as a degree verdict, so they wear its colour, not a requirement's.
+const DEGREE_REQS = ['Undergrad only', "Grad students only (Master's/PhD)"];
+
 // Facts first (kind, mode, pay, term), then the stack, then eligibility notes that can rule a job out.
 // showKind: off in the full-time half, where every card would say "Full-time".
 function JobDetails({ job, showKind }: { job: Job; showKind: boolean }) {
   const term = [job.season, job.months && `${job.months} mo`].filter(Boolean).join(' · ');
-  const facts = [job.mode, job.pay, term].filter(Boolean) as string[];
+  const facts = (
+    [
+      ['mode', job.mode],
+      ['pay', job.pay],
+      ['term', term],
+    ] as const
+  ).filter(([, text]) => text) as [keyof typeof TAG, string][];
   const posted = shortDate(job.date_posted);
   const scraped = stillListed(job);
   const degree = degreeVerdict(job);
@@ -506,19 +529,13 @@ function JobDetails({ job, showKind }: { job: Job; showKind: boolean }) {
       {((showKind && job.kind) || facts.length > 0) && (
         <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Job details">
           {showKind && job.kind && (
-            <li
-              className={`${chip} ring-1 ring-inset ${
-                STUDENT_KINDS.includes(job.kind)
-                  ? 'bg-orange-50 text-custom-orange-ink ring-orange-200'
-                  : 'bg-white text-stone-700 ring-stone-300'
-              }`}
-            >
+            <li className={`${chip} ${job.kind === 'Co-op' || job.kind === 'Internship' ? TAG[job.kind] : TAG.kind}`}>
               {job.kind}
             </li>
           )}
-          {facts.map((fact) => (
-            <li key={fact} className={`${chip} bg-stone-100 tabular-nums text-stone-700`}>
-              {fact}
+          {facts.map(([role, text]) => (
+            <li key={role} className={`${chip} ${TAG[role]}`}>
+              {text}
             </li>
           ))}
         </ul>
@@ -535,13 +552,7 @@ function JobDetails({ job, showKind }: { job: Job; showKind: boolean }) {
           {(degree || job.coop === 'yes') && (
             <ul className="contents" aria-label="Eligibility">
               {degree && (
-                <li
-                  className={`${chip} ring-1 ring-inset ${
-                    degree.tone === 'open'
-                      ? 'bg-emerald-50 text-emerald-900 ring-emerald-200'
-                      : 'bg-stone-100 text-stone-800 ring-stone-300'
-                  }`}
-                >
+                <li className={`${chip} ${degree.tone === 'open' ? TAG.masters : TAG.closed}`}>
                   {degree.text}
                   {typeof job.elig_p === 'number' && (
                     // A bare "95%" read like a match score; it is how sure the model is of this label.
@@ -554,11 +565,7 @@ function JobDetails({ job, showKind }: { job: Job; showKind: boolean }) {
                   )}
                 </li>
               )}
-              {job.coop === 'yes' && (
-                <li className={`${chip} bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-200`}>
-                  Co-op program required
-                </li>
-              )}
+              {job.coop === 'yes' && <li className={`${chip} ${TAG.coop}`}>Co-op program required</li>}
             </ul>
           )}
           {reqs.length > 0 && (
@@ -567,7 +574,7 @@ function JobDetails({ job, showKind }: { job: Job; showKind: boolean }) {
               <span className="text-xs font-semibold text-stone-600">Requires</span>
               <ul className="contents">
                 {reqs.map((req) => (
-                  <li key={req} className={`${chip} bg-white text-stone-700 ring-1 ring-inset ring-stone-300`}>
+                  <li key={req} className={`${chip} ${DEGREE_REQS.includes(req) ? TAG.closed : TAG.requires}`}>
                     {req}
                   </li>
                 ))}

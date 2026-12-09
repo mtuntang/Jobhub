@@ -15,6 +15,15 @@ colors:
   coop-tint: "#fffbeb"
   coop-text: "#78350f"
   coop-ring: "#fcd34d"
+  mode-tint: "#f0f9ff"
+  mode-text: "#0c4a6e"
+  mode-ring: "#7dd3fc"
+  pay-tint: "#f5f3ff"
+  pay-text: "#4c1d95"
+  pay-ring: "#c4b5fd"
+  requires-tint: "#fff1f2"
+  requires-text: "#881337"
+  requires-ring: "#fda4af"
 typography:
   display:
     fontFamily: "Archivo, system-ui, sans-serif"
@@ -123,6 +132,36 @@ components:
     typography: "{typography.caption}"
     rounded: "{rounded.sm}"
     padding: "2px 8px"
+  tag-kind-coop:
+    backgroundColor: "{colors.signage-orange}"
+    textColor: "{colors.ink}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.sm}"
+    padding: "2px 8px"
+  tag-kind-internship:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.sheet-white}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.sm}"
+    padding: "2px 8px"
+  tag-mode:
+    backgroundColor: "{colors.mode-tint}"
+    textColor: "{colors.mode-text}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.sm}"
+    padding: "2px 8px"
+  tag-pay:
+    backgroundColor: "{colors.pay-tint}"
+    textColor: "{colors.pay-text}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.sm}"
+    padding: "2px 8px"
+  tag-requires:
+    backgroundColor: "{colors.requires-tint}"
+    textColor: "{colors.requires-text}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.sm}"
+    padding: "2px 8px"
   hall-code:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.signage-orange}"
@@ -160,6 +199,7 @@ North Star: "The Fair That Never Closes"
 Rules:
 - The Panel Rule. Signage orange owns whole regions or a whole tag; it never appears as a thin accent line, an icon tint, or orange text on a light ground.
 - The Verdict Colours Rule. Emerald and amber mean exactly two eligibility answers, Master's welcome and co-op program required.
+- The One Question, One Colour Rule. On a job card each tag's colour names the question it answers: job type (orange Co-op, ink Internship, ink outline for part-time and contract), where (sky), pay (violet), what can rule you out (rose), who may apply (emerald, stone, amber).
 - The One Family Rule. Every word is Archivo.
 - The Signage Rule. The expanded heavy cut is for signs: the panel headline, section heads, page titles and hall codes.
 - The Booth Arithmetic Rule. One booth is ten postings and its ink is freshness (25% older, 60% this week, 100% the last two days).
@@ -168,15 +208,11 @@ Rules:
 Don't:
 - Don't add shadows, blurs or floating cards; separate with a wall or a change of ground.
 - Don't use emerald or amber for anything except the two eligibility verdicts.
+- Don't use the tag hues (sky, violet, rose) outside job tags, or give one answer two colours.
 - Don't set running text, buttons or labels in the expanded signage cut.
 - Don't introduce a second typeface; hierarchy comes from Archivo's width, weight and size.
 - Don't round controls past 2px or use pill shapes; the logo's rounded square belongs to the mark only.
 - Don't use dashed walls for anything but the corridor.
 - Don't use booth squares as decoration or at any other size.
 - Don't replace the ink focus outline with an orange glow ring.
-Do:
-- Do fill whole regions with signage orange (#ffa31a) and set ink on it; use orange ink (#9a4f00) whenever orange must be read on white or paper.
-- Do draw structure with 2px ink rules, and let neighbouring rooms each draw a 1px ring so shared walls meet at 2px.
-- Do set headlines, section heads and hall codes in Archivo at 125% width, weight 800, -0.01em; set everything else in Archivo at normal width.
-- (+5 more)
 Full: .impeccable/design-full.md (read a section when you need its detail)
