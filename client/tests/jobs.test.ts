@@ -12,6 +12,7 @@ import {
   pageWindow,
   parseFilters,
   parseJobs,
+  place,
   provinceOf,
   shortDate,
   summarize,
@@ -220,4 +221,12 @@ test('pageWindow keeps a fixed-size block that slides with the current page', ()
   assert.deepEqual(pageWindow(50, 50), [1, 'gap', 41, 42, 43, 44, 45, 46, 47, 48, 49, 50]);
   assert.deepEqual(pageWindow(6, 50, 5), [1, 'gap', 5, 6, 7, 'gap', 50]);
   assert.deepEqual(pageWindow(3, 50, 5), [1, 2, 3, 4, 'gap', 50]); // a gap never hides just one page
+});
+
+test('place drops the country every row shares, and keeps a bare Canada', () => {
+  assert.equal(place('Waterloo, ON, Canada'), 'Waterloo, ON');
+  assert.equal(place('Toronto, Canada'), 'Toronto');
+  assert.equal(place('Canada'), 'Canada');
+  assert.equal(place('Remote'), 'Remote');
+  assert.equal(place(null), '');
 });

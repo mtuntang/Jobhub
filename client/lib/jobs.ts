@@ -346,6 +346,12 @@ export function daysAgo(date: string | null, now = new Date()): number | null {
 }
 
 // "Dec 2", or "Dec 2, 2025" outside the current year. Parsed as a local date (see daysAgo).
+// Every row is in Canada, so the country is noise on a card: "Waterloo, ON, Canada" reads "Waterloo, ON".
+export function place(location: string | null | undefined): string {
+  const loc = (location ?? '').trim();
+  return loc.replace(/,\s*Canada$/i, '') || loc;
+}
+
 export function shortDate(date: string | null | undefined, now = new Date()): string | null {
   const [y, m, d] = (date ?? '').slice(0, 10).split('-').map(Number);
   if (!y || !m || !d) return null;

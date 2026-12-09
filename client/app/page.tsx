@@ -11,6 +11,7 @@ import {
   latestScrape,
   OTHER_HALL,
   PER_BOOTH,
+  place,
   roleOf,
   shortDate,
   STUDENT_KINDS,
@@ -401,7 +402,7 @@ function HowRead({ jobs }: { jobs: Job[] }) {
           >
             <span className="block text-sm font-bold uppercase tracking-wide">{sample.company}</span>
             <span className="mt-1 block font-semibold underline-offset-4 hover:underline">{sample.title}</span>
-            <span className="mt-1 block text-sm text-stone-600">{sample.location}</span>
+            <span className="mt-1 block text-sm text-stone-600">{place(sample.location)}</span>
             <span className="sr-only"> (opens in a new tab)</span>
           </a>
         </div>

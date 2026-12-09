@@ -17,6 +17,7 @@ import {
   pageWindow,
   parseAudience,
   parseFilters,
+  place,
   PROVINCES,
   ROLES,
   shortDate,
@@ -267,7 +268,7 @@ export default function JobListings() {
                     )}
                     <span className="sr-only"> (opens in a new tab)</span>
                   </h2>
-                  <p className="text-stone-700">{[job.company, job.location].filter(Boolean).join(' · ')}</p>
+                  <p className="text-stone-700">{[job.company, place(job.location)].filter(Boolean).join(' · ')}</p>
                   <JobDetails job={job} />
                 </a>
                 <button
