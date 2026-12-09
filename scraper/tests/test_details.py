@@ -138,6 +138,28 @@ class DetailsTest(unittest.TestCase):
             "Must be currently enrolled AND returning to full-time studies after the work term / Environmental "
             "Engineering program being preferred"), ["Must return to school after"])
 
+    def test_french_required_only_when_french_itself_is_required(self):
+        for either_or_aside in [
+            # indeed jk=a495ad18ef5c08ca: either language will do
+            "Although the position language requirement is English or French essential, we do encourage everyone "
+            "to improve their second language proficiency",
+            "French or English is required.",
+            # glassdoor jl=1010333334265: "required" is English's, French is only preferred
+            "Bilingualism in English (required) and French (preferred)",
+            "Coordinating French translations when required.",  # "when required" means if needed
+            "Explain processes in verbal form in English and French when required.",
+            "Supports conversation security and bilingual behaviour where required.",
+        ]:
+            self.assertIsNone(requirements(either_or_aside), either_or_aside)
+        for required in [
+            "Bilingual in French is Required, English is preferred.",
+            "Bilingualism (French and English) is required",
+            "Fluency in English and French (spoken and written) required",
+            "Language: * French (required)",
+            "Must be able to speak and write fluent English and French",
+        ]:
+            self.assertEqual(requirements(required), ["French required"], required)
+
     def test_requirements_ignore_boilerplate(self):
         self.assertIsNone(requirements(
             "without regard to age, ancestry, citizenship status, disability. Legally eligible to work in Canada. "
