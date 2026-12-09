@@ -60,7 +60,7 @@ export default function HomePage() {
         {ready && (
           <>
             <Newest jobs={jobs} codes={codes} audience={audience} />
-            <HowRead jobs={jobs} />
+            <HowRead jobs={jobs} audience={audience} />
             <Exhibitors employers={summary.employers} />
           </>
         )}
@@ -358,7 +358,7 @@ function Tag({ tone, children }: { tone: 'open' | 'closed' | 'coop'; children: R
 }
 
 // What every posting is read for, shown on a real one from today's file.
-function HowRead({ jobs }: { jobs: Job[] }) {
+function HowRead({ jobs, audience }: { jobs: Job[]; audience: Audience }) {
   // A tech posting that exercises most fields, so the example shows what the reading catches.
   const tech = (j: Job) => ![OTHER_HALL, 'Business / Product'].includes(roleOf(j.title)) && (j.stack?.length ?? 0) >= 2;
   const sample =
@@ -367,22 +367,24 @@ function HowRead({ jobs }: { jobs: Job[] }) {
     jobs.find((j) => j.pay && j.stack?.length);
   if (!sample) return null;
   const term = [sample.season, sample.months && `${sample.months} months`].filter(Boolean).join(', ');
-  const fields: [string, string | null | undefined, string][] = [
+  // A field keeps its explanation only when it says more than the field's name: how the reading decides.
+  const all: [name: string, value: string | null | undefined, how: string | null][] = [
     [
       'Job type',
       sample.kind,
       'From the title and the posting, so a full-time role that mentions past co-ops stays full-time.',
     ],
-    ['Work mode', sample.mode, 'Remote, hybrid or on-site, when the posting says.'],
+    ['Work mode', sample.mode, null],
     ['Pay', sample.pay, 'Only pay the employer states. Board estimates are left out.'],
-    ['Term', term || null, 'The season and length a student role runs for.'],
-    ['Stack', sample.stack?.join(', '), 'Languages, frameworks and tools named in the text.'],
+    ['Term', term || null, null],
+    ['Stack', sample.stack?.join(', '), null],
     [
       'Who may apply',
       [degreeVerdict(sample)?.text, ...(sample.reqs ?? [])].filter(Boolean).join(', ') || null,
       'Undergrad-only, year of study, clearance or citizenship rules, and whether a Master’s student or only co-op program students may apply. Shown only when the posting is clear.',
     ],
   ];
+  const fields = all.filter(([name]) => audience === 'students' || name !== 'Term'); // full-time roles have no term
   return (
     <section aria-labelledby="read-title" className="border-y-2 border-custom-black bg-white">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:px-8 md:py-20">
@@ -417,7 +419,7 @@ function HowRead({ jobs }: { jobs: Job[] }) {
                 ) : (
                   <span className="text-stone-600">Not stated in this posting</span>
                 )}
-                <span className="mt-0.5 block text-sm text-stone-600">{how}</span>
+                {how && <span className="mt-0.5 block text-sm text-stone-600">{how}</span>}
               </dd>
             </div>
           ))}
