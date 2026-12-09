@@ -250,7 +250,10 @@ test('a co-op or internship posting matches both the co-op and the internship fi
 
 test('degreeVerdict says no degree level is stated only when the reading is sure and no rule disagrees', () => {
   const unstated = { level: 'unstated', elig: 'unclear' } as const;
-  assert.deepEqual(degreeVerdict(job({ ...unstated, elig_p: 0.98 })), { text: 'No degree level stated', tone: 'unstated' });
+  assert.deepEqual(degreeVerdict(job({ ...unstated, elig_p: 0.98 })), {
+    text: 'No degree level stated',
+    tone: 'unstated',
+  });
   assert.equal(degreeVerdict(job({ ...unstated, elig_p: 0.57 })), null);
   assert.equal(degreeVerdict(job({ ...unstated, elig_p: 0.98, reqs: ['Undergrad only'] })), null);
 });

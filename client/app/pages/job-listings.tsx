@@ -11,6 +11,7 @@ import {
   filterJobs,
   filtersFromSearch,
   forAudience,
+  kindsOf,
   latestScrape,
   MODES,
   OTHER_HALL,
@@ -502,6 +503,7 @@ const TAG = {
   term: 'bg-stone-100 tabular-nums text-stone-800 ring-1 ring-inset ring-stone-300',
   masters: 'bg-emerald-50 text-emerald-900 ring-1 ring-inset ring-emerald-200',
   closed: 'bg-stone-100 text-stone-800 ring-1 ring-inset ring-stone-300',
+  unstated: 'bg-white text-stone-700 ring-1 ring-inset ring-stone-300', // no degree level named: nothing rules you out
   coop: 'bg-amber-50 text-amber-900 ring-1 ring-inset ring-amber-200',
   requires: 'bg-rose-50 text-rose-900 ring-1 ring-inset ring-rose-300',
 } as const;
@@ -528,11 +530,12 @@ function JobDetails({ job, showKind }: { job: Job; showKind: boolean }) {
     <>
       {((showKind && job.kind) || facts.length > 0) && (
         <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Job details">
-          {showKind && job.kind && (
-            <li className={`${chip} ${job.kind === 'Co-op' || job.kind === 'Internship' ? TAG[job.kind] : TAG.kind}`}>
-              {job.kind}
-            </li>
-          )}
+          {showKind &&
+            kindsOf(job.kind).map((k) => (
+              <li key={k} className={`${chip} ${k === 'Co-op' || k === 'Internship' ? TAG[k] : TAG.kind}`}>
+                {k}
+              </li>
+            ))}
           {facts.map(([role, text]) => (
             <li key={role} className={`${chip} ${TAG[role]}`}>
               {text}
@@ -552,7 +555,9 @@ function JobDetails({ job, showKind }: { job: Job; showKind: boolean }) {
           {(degree || job.coop === 'yes') && (
             <ul className="contents" aria-label="Eligibility">
               {degree && (
-                <li className={`${chip} ${degree.tone === 'open' ? TAG.masters : TAG.closed}`}>
+                <li
+                  className={`${chip} ${{ open: TAG.masters, closed: TAG.closed, unstated: TAG.unstated }[degree.tone]}`}
+                >
                   {degree.text}
                   {typeof job.elig_p === 'number' && (
                     // A bare "95%" read like a match score; it is how sure the model is of this label.

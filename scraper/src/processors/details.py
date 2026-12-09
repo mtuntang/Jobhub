@@ -206,15 +206,18 @@ DEGREE = re.compile(r"\b(bachelor'?s?|master'?s?|university|college) (degree|dip
 
 
 def kind(title: str, description: str, job_type: str, pay_lo=None, interval=None) -> str | None:
-    """Co-op / Internship / Full-time / Part-time / Contract.
+    """Co-op, Internship, "Co-op / Internship" (either), Full-time, Part-time or Contract.
 
-    The title decides when it says so (co-op, intern, student, or senior/level/new-grad). Otherwise
-    student signals in the description are weighed against full-time ones; jobspy's job_type is the
+    The title decides when it says so (co-op, intern, both as in "Co-op or Intern", student, or senior/level/
+    new-grad). Otherwise student signals in the description are weighed against full-time ones; jobspy's job_type is the
     last resort, and only for non-student types since Indeed tags 40 h/week co-ops as "fulltime".
     """
-    if CO_OP.search(title):
+    co_op_title, intern_title = CO_OP.search(title), INTERN.search(title)
+    if co_op_title and intern_title:
+        return "Co-op / Internship"
+    if co_op_title:
         return "Co-op"
-    if INTERN.search(title):
+    if intern_title:
         return "Internship"
     co, intern = len(CO_OP.findall(description)), len(INTERN.findall(description))
     if STUDENT_TITLE.search(title):

@@ -329,9 +329,7 @@ function Newest({ jobs, codes, audience }: { jobs: Job[]; codes: Record<string, 
                 </span>
               </span>
               <span className="col-start-2 flex flex-wrap gap-1.5 text-xs font-semibold sm:col-start-auto">
-                {degreeVerdict(job) && (
-                  <Tag tone={degreeVerdict(job)!.tone === 'open' ? 'open' : 'closed'}>{degreeVerdict(job)!.text}</Tag>
-                )}
+                {degreeVerdict(job) && <Tag tone={degreeVerdict(job)!.tone}>{degreeVerdict(job)!.text}</Tag>}
                 {job.coop === 'yes' && <Tag tone="coop">Co-op program required</Tag>}
               </span>
             </a>
@@ -348,10 +346,11 @@ function Newest({ jobs, codes, audience }: { jobs: Job[]; codes: Record<string, 
   );
 }
 
-function Tag({ tone, children }: { tone: 'open' | 'closed' | 'coop'; children: React.ReactNode }) {
+function Tag({ tone, children }: { tone: 'open' | 'closed' | 'unstated' | 'coop'; children: React.ReactNode }) {
   const look = {
     open: 'bg-emerald-50 text-emerald-900 ring-emerald-300',
     closed: 'bg-stone-100 text-stone-800 ring-stone-300',
+    unstated: 'bg-white text-stone-700 ring-stone-300',
     coop: 'bg-amber-50 text-amber-900 ring-amber-300',
   }[tone];
   return <span className={`rounded-sm px-2 py-0.5 ring-1 ring-inset ${look}`}>{children}</span>;

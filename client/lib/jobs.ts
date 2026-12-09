@@ -26,8 +26,11 @@ export type Job = {
 
 export type LoadState = 'loading' | 'ready' | 'error';
 
-export type Kind = 'Co-op' | 'Internship' | 'Full-time' | 'Part-time' | 'Contract';
-export const STUDENT_KINDS: Kind[] = ['Co-op', 'Internship'];
+export type Kind = 'Co-op' | 'Internship' | 'Co-op / Internship' | 'Full-time' | 'Part-time' | 'Contract';
+export const STUDENT_KINDS: Kind[] = ['Co-op', 'Internship', 'Co-op / Internship'];
+// "Co-op or Intern" postings take either kind of student, so they count as both (and show both tags).
+export const kindsOf = (kind: Kind | null | undefined): Kind[] =>
+  kind === 'Co-op / Internship' ? ['Co-op', 'Internship'] : kind ? [kind] : [];
 
 // The site's two halves: student roles (everything that isn't full-time) and full-time roles.
 export type Audience = 'students' | 'fulltime';
@@ -76,12 +79,17 @@ export const COOP_OPTIONS: [string, string][] = [
   ['yes', 'Co-op program required'],
 ];
 
-// The one degree verdict a card shows: Jev's level when it was sure, else nothing (the rules' tag, if any,
-// stays under Requires).
-export function degreeVerdict(job: Job): { text: string; tone: 'open' | 'closed' } | null {
+// The one degree verdict a card shows: Jev's level when it was sure, or that the posting names no level, else
+// nothing (the rules' tag, if any, stays under Requires).
+export function degreeVerdict(job: Job): { text: string; tone: 'open' | 'closed' | 'unstated' } | null {
   if (job.level === 'masters') return { text: 'Master’s welcome', tone: 'open' };
   if (job.level === 'undergrad') return { text: 'Undergrad only', tone: 'closed' };
   if (job.level === 'phd') return { text: 'PhD only', tone: 'closed' };
+  // Sure the posting names no level (the same 0.9 bar the scraper uses to say undergrad or PhD only), and no rule
+  // tag says otherwise: nothing here rules a Master's or any other student out.
+  const ruled = (job.reqs ?? []).some((t) => t === 'Undergrad only' || t === "Grad students only (Master's/PhD)");
+  if (job.level === 'unstated' && (job.elig_p ?? 0) >= 0.9 && !ruled)
+    return { text: 'No degree level stated', tone: 'unstated' };
   return null;
 }
 
@@ -259,7 +267,7 @@ export const TYPES: [string, string][] = [
 function matchesType(kind: Kind | null | undefined, type: string): boolean {
   if (type === 'student') return STUDENT_KINDS.includes(kind as Kind);
   if (type === 'other') return kind === 'Part-time' || kind === 'Contract';
-  return kind === type;
+  return kindsOf(kind).includes(type as Kind);
 }
 
 // Jev's level first; the rules' tag counts where Jev wasn't sure (the scraper drops it when Jev was).
