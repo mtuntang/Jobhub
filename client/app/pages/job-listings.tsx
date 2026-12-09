@@ -58,6 +58,8 @@ export default function JobListings() {
   const current = Math.min(page, pages);
   const shown = filtered.slice((current - 1) * PAGE, current * PAGE);
   const active = Object.values(filters).some(Boolean);
+  const setCount = Object.entries(filters).filter(([key, value]) => key !== 'q' && value).length;
+  const [showFilters, setShowFilters] = useState(false);
   const [clicked, markClicked] = useStoredSet('jobhub:clicked');
   const [applied, markApplied] = useStoredSet('jobhub:applied');
   const listTop = useRef<HTMLDivElement>(null);
@@ -125,8 +127,8 @@ export default function JobListings() {
           Read from each posting automatically. Check the listing before you apply.
         </p>
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <label className="relative block sm:col-span-2 xl:col-span-4">
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+          <label className="relative block min-w-0 flex-1">
             <span className="sr-only">Search</span>
             <svg
               viewBox="0 0 20 20"
@@ -148,6 +150,37 @@ export default function JobListings() {
               className={`${fieldClass} pl-10`}
             />
           </label>
+          {/* Phones: seven selects stood between the search and the first result, so they fold away here. The button
+              gets its own row: beside the search it left room for no useful placeholder. */}
+          <button
+            type="button"
+            onClick={() => setShowFilters(!showFilters)}
+            aria-expanded={showFilters}
+            aria-controls="filters"
+            className={`flex items-center justify-between gap-1.5 rounded-sm border-2 border-custom-black px-3 py-2 font-semibold transition-colors sm:hidden ${
+              setCount ? 'bg-custom-orange' : 'bg-paper hover:bg-custom-black/[0.06]'
+            }`}
+          >
+            <span>Filters{setCount > 0 && <span className="tabular-nums"> ({setCount} set)</span>}</span>
+            <svg
+              viewBox="0 0 20 20"
+              fill="currentColor"
+              aria-hidden="true"
+              className={`h-5 w-5 transition-transform ${showFilters ? '' : 'rotate-180'}`}
+            >
+              <path
+                fillRule="evenodd"
+                d="M14.77 12.79a.75.75 0 0 1-1.06-.02L10 8.83l-3.71 3.94a.75.75 0 1 1-1.08-1.04l4.25-4.5a.75.75 0 0 1 1.08 0l4.25 4.5a.75.75 0 0 1-.02 1.06Z"
+                clipRule="evenodd"
+              />
+            </svg>
+          </button>
+        </div>
+
+        <div
+          id="filters"
+          className={`mt-3 gap-3 sm:grid sm:grid-cols-2 xl:grid-cols-4 ${showFilters ? 'grid' : 'hidden'}`}
+        >
           {students && (
             <Select
               label="Job type"
