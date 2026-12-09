@@ -123,8 +123,8 @@ export default function JobListings() {
           Read from each posting automatically. Check the listing before you apply.
         </p>
 
-        <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <label className="relative col-span-2 block lg:col-span-4">
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <label className="relative block sm:col-span-2 xl:col-span-4">
             <span className="sr-only">Search</span>
             <svg
               viewBox="0 0 20 20"
@@ -198,6 +198,7 @@ export default function JobListings() {
                 onChange={update('coop')}
                 all="Co-op program: any"
                 options={COOP_OPTIONS}
+                wide
               />
             </>
           )}
@@ -418,12 +419,13 @@ type SelectProps = {
   onChange: (e: ChangeEvent<HTMLSelectElement>) => void;
   all: string;
   options: [string, string][];
+  wide?: boolean; // the odd one out on the two-column grid spans both, so its label isn't cut off. Phones get one column: half a phone is narrower than "Newfoundland and Labrador".
 };
 
 // A set filter reads as set: its field takes the orange tag fill, so the active filters show at a glance.
-function Select({ label, value, onChange, all, options }: SelectProps) {
+function Select({ label, value, onChange, all, options, wide }: SelectProps) {
   return (
-    <label className="block">
+    <label className={`block ${wide ? 'sm:col-span-2 xl:col-span-1' : ''}`}>
       <span className="sr-only">{label}</span>
       <select
         value={value}
