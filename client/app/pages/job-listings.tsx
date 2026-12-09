@@ -21,6 +21,7 @@ import {
   PROVINCES,
   ROLES,
   shortDate,
+  stillListed,
   STUDENT_KINDS,
   TYPES,
   type Audience,
@@ -460,7 +461,7 @@ function JobDetails({ job }: { job: Job }) {
   const term = [job.season, job.months && `${job.months} mo`].filter(Boolean).join(' · ');
   const facts = [job.mode, job.pay, term].filter(Boolean) as string[];
   const posted = shortDate(job.date_posted);
-  const scraped = shortDate(job.scraped);
+  const scraped = stillListed(job);
   const degree = degreeVerdict(job);
   return (
     <>
@@ -538,10 +539,11 @@ function JobDetails({ job }: { job: Job }) {
               Posted <time dateTime={job.date_posted!.slice(0, 10)}>{posted}</time>
             </>
           )}
-          {posted && scraped && ' · '}
+          {posted && scraped && ' · still listed '}
           {scraped && (
             <>
-              Scraped <time dateTime={job.scraped!}>{scraped}</time>
+              {!posted && 'Still listed '}
+              <time dateTime={job.scraped!}>{scraped}</time>
             </>
           )}
         </p>
