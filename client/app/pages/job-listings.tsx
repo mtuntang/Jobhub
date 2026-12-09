@@ -250,14 +250,15 @@ export default function JobListings() {
         {state === 'ready' && shown.length > 0 && (
           <ul className="mt-3 divide-y divide-custom-black/15 border-2 border-custom-black bg-white">
             {shown.map((job) => (
-              <li key={job.job_url} className="flex items-start">
+              // Phones: the button goes under the posting, so the title gets the full width instead of ~60% of it.
+              <li key={job.job_url} className="flex flex-col sm:flex-row sm:items-start">
                 <a
                   href={job.job_url}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => markClicked(job.job_url, true)}
                   onAuxClick={(e) => e.button === 1 && markClicked(job.job_url, true)}
-                  className="group min-w-0 flex-1 py-4 pl-4 pr-2 transition-colors hover:bg-custom-black/[0.04] focus-visible:bg-custom-black/[0.04]"
+                  className="group min-w-0 flex-1 pb-2 pl-4 pr-4 pt-4 transition-colors hover:bg-custom-black/[0.04] focus-visible:bg-custom-black/[0.04] sm:pb-4 sm:pr-2"
                 >
                   <h2
                     className={`font-semibold group-hover:underline ${clicked.has(job.job_url) ? 'text-stone-600' : ''}`}
@@ -276,7 +277,7 @@ export default function JobListings() {
                 <button
                   onClick={() => markApplied(job.job_url, !applied.has(job.job_url))}
                   aria-pressed={applied.has(job.job_url)}
-                  className={`mr-3 mt-4 inline-flex shrink-0 items-center gap-1 rounded-sm border-2 px-3 py-1 text-sm font-semibold transition-colors ${
+                  className={`mb-4 ml-4 inline-flex shrink-0 items-center gap-1 self-start rounded-sm border-2 px-3 py-2 text-sm font-semibold transition-colors sm:mb-0 sm:ml-0 sm:mr-3 sm:mt-4 sm:py-1 ${
                     applied.has(job.job_url)
                       ? 'border-custom-black bg-custom-black text-white hover:bg-black'
                       : 'border-custom-black bg-paper text-custom-black hover:bg-custom-black/[0.06]'
