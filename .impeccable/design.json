@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-09T08:37:53+00:00",
+  "generatedAt": "2026-12-09T08:54:33+00:00",
   "title": "Design System: JobHub",
   "extensions": {
     "colorMeta": {
@@ -191,6 +191,141 @@
           "#fcd34d",
           "#fef3c7",
           "#fffbeb"
+        ]
+      },
+      "mode-tint": {
+        "role": "tertiary",
+        "displayName": "Work Mode Sky Tint",
+        "canonical": "oklch(97.7% 0.012 236.6)",
+        "tonalRamp": [
+          "#030d13",
+          "#142833",
+          "#2b4656",
+          "#44667b",
+          "#5f88a2",
+          "#87abc1",
+          "#b0cee2",
+          "#dbf2ff"
+        ]
+      },
+      "mode-text": {
+        "role": "tertiary",
+        "displayName": "Work Mode Sky Text",
+        "canonical": "oklch(39.1% 0.085 240.9)",
+        "tonalRamp": [
+          "#010d17",
+          "#0c283a",
+          "#21465f",
+          "#376687",
+          "#5189b0",
+          "#7cabce",
+          "#a7cfed",
+          "#d4f3ff"
+        ]
+      },
+      "mode-ring": {
+        "role": "tertiary",
+        "displayName": "Work Mode Sky Ring",
+        "canonical": "oklch(82.8% 0.101 230.3)",
+        "tonalRamp": [
+          "#000e18",
+          "#00293b",
+          "#054961",
+          "#1c6a8a",
+          "#358db3",
+          "#69afd1",
+          "#99d2ef",
+          "#caf6ff"
+        ]
+      },
+      "pay-tint": {
+        "role": "tertiary",
+        "displayName": "Pay Violet Tint",
+        "canonical": "oklch(96.9% 0.016 293.8)",
+        "tonalRamp": [
+          "#0c0914",
+          "#262234",
+          "#433e57",
+          "#625c7c",
+          "#847ca3",
+          "#a69fc3",
+          "#cac4e3",
+          "#efebff"
+        ]
+      },
+      "pay-text": {
+        "role": "tertiary",
+        "displayName": "Pay Violet Text",
+        "canonical": "oklch(38.0% 0.178 293.7)",
+        "tonalRamp": [
+          "#0e0324",
+          "#291650",
+          "#482f7e",
+          "#684aaf",
+          "#8a67e0",
+          "#ab90fa",
+          "#cdb9ff",
+          "#f1e3ff"
+        ]
+      },
+      "pay-ring": {
+        "role": "tertiary",
+        "displayName": "Pay Violet Ring",
+        "canonical": "oklch(81.1% 0.101 293.6)",
+        "tonalRamp": [
+          "#0c071a",
+          "#271f3e",
+          "#443a65",
+          "#64578f",
+          "#8576b9",
+          "#a79bd7",
+          "#cbc1f4",
+          "#f0e8ff"
+        ]
+      },
+      "requires-tint": {
+        "role": "tertiary",
+        "displayName": "Requirement Rose Tint",
+        "canonical": "oklch(96.9% 0.015 12.4)",
+        "tonalRamp": [
+          "#130709",
+          "#341e20",
+          "#57383c",
+          "#7c5559",
+          "#a37478",
+          "#c3989c",
+          "#e3bec2",
+          "#ffe6e8"
+        ]
+      },
+      "requires-text": {
+        "role": "tertiary",
+        "displayName": "Requirement Rose Text",
+        "canonical": "oklch(41.0% 0.150 10.3)",
+        "tonalRamp": [
+          "#1d0106",
+          "#450d1b",
+          "#702334",
+          "#9c3b50",
+          "#ca566d",
+          "#e98192",
+          "#ffacb9",
+          "#ffd9e2"
+        ]
+      },
+      "requires-ring": {
+        "role": "tertiary",
+        "displayName": "Requirement Rose Ring",
+        "canonical": "oklch(81.0% 0.106 11.6)",
+        "tonalRamp": [
+          "#190407",
+          "#3d171d",
+          "#642f37",
+          "#8e4953",
+          "#b86672",
+          "#d78d96",
+          "#f6b6bc",
+          "#ffdfe4"
         ]
       }
     },
@@ -399,11 +534,19 @@
       "description": "A paper select in a 2px ink wall; once a value is set it takes the orange tag fill and weight 600, so active filters read at a glance.",
       "html": "<div class=\"ds-filters\"><select class=\"ds-filter\" aria-label=\"Province\"><option>All provinces</option></select><select class=\"ds-filter ds-filter-set\" aria-label=\"Role\"><option>Data</option></select></div>",
       "css": ".ds-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;} .ds-filter{width:100%;box-sizing:border-box;font-family:Archivo, system-ui, sans-serif;font-size:1rem;color:#1b1b1b;background:#f4f4f1;border:2px solid #1b1b1b;border-radius:2px;padding:8px 12px;} .ds-filter:focus{background:#fff;} .ds-filter:focus-visible{outline:2px solid #1b1b1b;outline-offset:2px;} .ds-filter-set{background:#ffa31a;font-weight:600;}"
+    },
+    {
+      "name": "Job Tags",
+      "kind": "chip",
+      "refersTo": "tag-mode",
+      "description": "The tags on a directory card, one colour per question: job type in orange or ink, where in sky, pay in violet, blockers in rose, verdicts in emerald, stone and amber.",
+      "html": "<div class=\"ds-tags\"><span class=\"ds-tag ds-tag-coop\">Co-op</span><span class=\"ds-tag ds-tag-intern\">Internship</span><span class=\"ds-tag ds-tag-mode\">Hybrid</span><span class=\"ds-tag ds-tag-pay\">$23–30/hr</span><span class=\"ds-tag ds-tag-term\">Winter 2027 · 4 mo</span><span class=\"ds-tag ds-tag-masters\">Master’s welcome</span><span class=\"ds-req\">Requires</span><span class=\"ds-tag ds-tag-req\">Security clearance</span></div>",
+      "css": ".ds-tags{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-family:Archivo, system-ui, sans-serif;} .ds-tag{font-size:0.75rem;font-weight:500;line-height:1.33;padding:2px 8px;border-radius:2px;} .ds-tag-coop{background:#ffa31a;color:#1b1b1b;font-weight:600;} .ds-tag-intern{background:#1b1b1b;color:#fff;font-weight:600;} .ds-tag-mode{background:#f0f9ff;color:#0c4a6e;box-shadow:inset 0 0 0 1px #7dd3fc;} .ds-tag-pay{background:#f5f3ff;color:#4c1d95;font-weight:600;font-variant-numeric:tabular-nums;box-shadow:inset 0 0 0 1px #c4b5fd;} .ds-tag-term{background:#f5f5f4;color:#292524;box-shadow:inset 0 0 0 1px #d6d3d1;} .ds-tag-masters{background:#ecfdf5;color:#064e3b;box-shadow:inset 0 0 0 1px #a7f3d0;} .ds-tag-req{background:#fff1f2;color:#881337;box-shadow:inset 0 0 0 1px #fda4af;} .ds-req{font-size:0.75rem;font-weight:600;color:#57534e;}"
     }
   ],
   "narrative": {
     "northStar": "The Fair That Never Closes",
-    "overview": "JobHub is set as the wayfinding of a career fair: the venue's \"you are here\" panel, a ruled floor plan of halls, and the printed exhibitor directory behind it. Signage orange owns whole regions the way a venue panel does; ink draws the plan in hard rules; neutral paper carries the printed pages. Nothing floats, nothing glows. Structure is drawn, not implied.\n\nDensity follows the printed fair booklet: rows of exhibitors, agate billing of every employer, counts set in tabular figures. Data is the decoration. Booths on the plan are a real unit (one square is ten postings) and their ink is a real reading (freshness), so the most graphic element on the page is also a chart. One family, Archivo, speaks in two voices: stretched and heavy for signage, normal width for everything you read.\n\nThe directory at `/jobs/` now uses the system's walls, tags and focus outline for its filters, list frame, notices and buttons. Its job-detail chips (kind, facts, requirements) still use their earlier light tints; move them toward ink-outline tags when that surface is next touched.",
+    "overview": "JobHub is set as the wayfinding of a career fair: the venue's \"you are here\" panel, a ruled floor plan of halls, and the printed exhibitor directory behind it. Signage orange owns whole regions the way a venue panel does; ink draws the plan in hard rules; neutral paper carries the printed pages. Nothing floats, nothing glows. Structure is drawn, not implied.\n\nDensity follows the printed fair booklet: rows of exhibitors, agate billing of every employer, counts set in tabular figures. Data is the decoration. Booths on the plan are a real unit (one square is ten postings) and their ink is a real reading (freshness), so the most graphic element on the page is also a chart. One family, Archivo, speaks in two voices: stretched and heavy for signage, normal width for everything you read.\n\nThe directory at `/jobs/` uses the system's walls, tags and focus outline for its filters, list frame, notices and buttons. Its job tags are the one place the palette widens: each question a tag answers has its own colour, so a student can find the pay or the blockers on a card without reading every tag (see Job Tags).",
     "keyCharacteristics": [
       "Orange as a field, never a sliver: the plan panel and the active nav tag.",
       "Ink 2px walls as the only structural device; no shadows, no cards floating on cards.",
@@ -421,6 +564,11 @@
       {
         "name": "The Verdict Colours Rule",
         "body": "Emerald and amber mean exactly two eligibility answers, Master's welcome and co-op program required. They are never used for decoration, status, success or warning anywhere else.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Question, One Colour Rule",
+        "body": "On a job card each tag's colour names the question it answers: job type (orange Co-op, ink Internship, ink outline for part-time and contract), where (sky), pay (violet), what can rule you out (rose), who may apply (emerald, stone, amber). One answer never wears two colours, and these hues stay on job tags; the text always says what the colour says.",
         "section": "colors"
       },
       {
@@ -462,6 +610,7 @@
     "donts": [
       "**Don't** add shadows, blurs or floating cards; separate with a wall or a change of ground.",
       "**Don't** use emerald or amber for anything except the two eligibility verdicts.",
+      "**Don't** use the tag hues (sky, violet, rose) outside job tags, or give one answer two colours.",
       "**Don't** set running text, buttons or labels in the expanded signage cut.",
       "**Don't** introduce a second typeface; hierarchy comes from Archivo's width, weight and size.",
       "**Don't** round controls past 2px or use pill shapes; the logo's rounded square belongs to the mark only.",

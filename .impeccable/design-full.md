@@ -15,6 +15,15 @@ colors:
   coop-tint: "#fffbeb"
   coop-text: "#78350f"
   coop-ring: "#fcd34d"
+  mode-tint: "#f0f9ff"
+  mode-text: "#0c4a6e"
+  mode-ring: "#7dd3fc"
+  pay-tint: "#f5f3ff"
+  pay-text: "#4c1d95"
+  pay-ring: "#c4b5fd"
+  requires-tint: "#fff1f2"
+  requires-text: "#881337"
+  requires-ring: "#fda4af"
 typography:
   display:
     fontFamily: "Archivo, system-ui, sans-serif"
@@ -123,6 +132,36 @@ components:
     typography: "{typography.caption}"
     rounded: "{rounded.sm}"
     padding: "2px 8px"
+  tag-kind-coop:
+    backgroundColor: "{colors.signage-orange}"
+    textColor: "{colors.ink}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.sm}"
+    padding: "2px 8px"
+  tag-kind-internship:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.sheet-white}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.sm}"
+    padding: "2px 8px"
+  tag-mode:
+    backgroundColor: "{colors.mode-tint}"
+    textColor: "{colors.mode-text}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.sm}"
+    padding: "2px 8px"
+  tag-pay:
+    backgroundColor: "{colors.pay-tint}"
+    textColor: "{colors.pay-text}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.sm}"
+    padding: "2px 8px"
+  tag-requires:
+    backgroundColor: "{colors.requires-tint}"
+    textColor: "{colors.requires-text}"
+    typography: "{typography.caption}"
+    rounded: "{rounded.sm}"
+    padding: "2px 8px"
   hall-code:
     backgroundColor: "{colors.ink}"
     textColor: "{colors.signage-orange}"
@@ -158,7 +197,7 @@ JobHub is set as the wayfinding of a career fair: the venue's "you are here" pan
 
 Density follows the printed fair booklet: rows of exhibitors, agate billing of every employer, counts set in tabular figures. Data is the decoration. Booths on the plan are a real unit (one square is ten postings) and their ink is a real reading (freshness), so the most graphic element on the page is also a chart. One family, Archivo, speaks in two voices: stretched and heavy for signage, normal width for everything you read.
 
-The directory at `/jobs/` now uses the system's walls, tags and focus outline for its filters, list frame, notices and buttons. Its job-detail chips (kind, facts, requirements) still use their earlier light tints; move them toward ink-outline tags when that surface is next touched.
+The directory at `/jobs/` uses the system's walls, tags and focus outline for its filters, list frame, notices and buttons. Its job tags are the one place the palette widens: each question a tag answers has its own colour, so a student can find the pay or the blockers on a card without reading every tag (see Job Tags).
 
 **Key Characteristics:**
 - Orange as a field, never a sliver: the plan panel and the active nav tag.
@@ -187,10 +226,17 @@ A two-colour venue palette, ink and signage orange, on neutral paper, with two q
 - **Master's Welcome** (`masters-tint` fill, `masters-text` text, `masters-ring` 1px inset ring): the tag that says a Master's student may apply.
 - **Co-op Program Required** (`coop-tint` fill, `coop-text` text, `coop-ring` 1px inset ring): the tag that says only students in a school co-op program may apply.
 
+### Tag hues (job cards only)
+- **Work Mode Sky** (`mode-tint` fill, `mode-text` text, `mode-ring` 1px inset ring): remote, hybrid or on-site.
+- **Pay Violet** (`pay-tint`, `pay-text`, `pay-ring`): the stated pay, in semibold tabular figures. Not green, which belongs to the Master's verdict.
+- **Requirement Rose** (`requires-tint`, `requires-text`, `requires-ring`): what a posting requires that can rule a reader out (clearance, citizenship, year of study, GPA, a licence).
+
 ### Named Rules
 **The Panel Rule.** Signage orange owns whole regions or a whole tag; it never appears as a thin accent line, an icon tint, or orange text on a light ground. When orange must be read as text on white or paper, it is Orange Ink.
 
 **The Verdict Colours Rule.** Emerald and amber mean exactly two eligibility answers, Master's welcome and co-op program required. They are never used for decoration, status, success or warning anywhere else.
+
+**The One Question, One Colour Rule.** On a job card each tag's colour names the question it answers: job type (orange Co-op, ink Internship, ink outline for part-time and contract), where (sky), pay (violet), what can rule you out (rose), who may apply (emerald, stone, amber). One answer never wears two colours, and these hues stay on job tags; the text always says what the colour says.
 
 ## Typography
 
@@ -280,6 +326,13 @@ The first band inside the plan box, closed by a 2px ink wall: the "You are here"
 - **Style:** 2px corner, 2px × 8px padding, 0.75rem at weight 600, tinted fill with a 1px inset ring of the same hue (Master's welcome in emerald, Co-op program required in amber).
 - **State:** tags are verdicts, not controls. A posting shows a tag only when its text is clear; uncertain stays untagged.
 
+### Job Tags
+The tags on a directory card, coloured by the question they answer (The One Question, One Colour Rule). All share the chip shape: 2px corner, 2px × 8px padding, caption type.
+- **Job type:** Co-op fills signage orange with ink text; Internship fills ink with white text; part-time and contract are white with a 1px ink ring. Both fills are semibold. Hidden in the full-time half, where every role is full-time.
+- **Facts:** work mode in Work Mode Sky, pay in Pay Violet (semibold, tabular figures), term in stone, each tinted with a 1px inset ring.
+- **Requires:** a muted "Requires" label, then each requirement in Requirement Rose. The rules' own degree tags ("Undergrad only", "Grad students only") wear the stone degree verdict instead, so one answer has one colour.
+- **Contrast:** every tag's text is at least 8.6:1 on its fill (ink on orange is the lowest).
+
 ### Hall Room (signature)
 A ruled room on the floor plan that opens the directory filtered to its role. A 24px ink hall-code block with an orange expanded letter, the hall name in Title type, its count in tabular label type, then its booths. 12px padding, 1px ink ring. Hover and focus lay a 7% ink wash over the room and underline the name.
 
@@ -307,6 +360,7 @@ Selection is signage orange with ink text. Focus everywhere is a 2px solid ink o
 ### Don't:
 - **Don't** add shadows, blurs or floating cards; separate with a wall or a change of ground.
 - **Don't** use emerald or amber for anything except the two eligibility verdicts.
+- **Don't** use the tag hues (sky, violet, rose) outside job tags, or give one answer two colours.
 - **Don't** set running text, buttons or labels in the expanded signage cut.
 - **Don't** introduce a second typeface; hierarchy comes from Archivo's width, weight and size.
 - **Don't** round controls past 2px or use pill shapes; the logo's rounded square belongs to the mark only.
