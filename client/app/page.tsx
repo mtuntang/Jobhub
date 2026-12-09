@@ -207,18 +207,20 @@ function HallRoom({ hall, code, offset }: HallRoomProps) {
         href={`/jobs/?role=${encodeURIComponent(hall.role)}`}
         className="group flex h-full flex-col gap-3 p-3 transition-colors hover:bg-custom-black/[0.07] focus-visible:bg-custom-black/[0.07]"
       >
-        <span className="flex items-start gap-2">
+        {/* The code floats so a long name wraps under it at full room width, and the count gets its own line:
+            the narrowest rooms are 7rem, too thin for a name column beside the code. */}
+        <span className="block">
           <span
             aria-hidden="true"
-            className="font-signage grid h-6 w-6 shrink-0 place-items-center bg-custom-black text-xs text-custom-orange"
+            className="font-signage float-left mr-2 grid h-6 w-6 place-items-center bg-custom-black text-xs text-custom-orange"
           >
             {code}
           </span>
-          <span className="min-w-0">
-            <span className="block font-semibold leading-tight group-hover:underline">
-              {hall.role.replace(' / ', '\u00a0/ ') /* the slash stays with the word before it */}
-            </span>
-            <span className="text-sm tabular-nums">{nf.format(hall.count)} postings</span>
+          <span className="block hyphens-auto font-semibold leading-6 group-hover:underline">
+            {hall.role.replace(' / ', '\u00a0/ ') /* the slash stays with the word before it */}
+          </span>
+          <span className="clear-left block whitespace-nowrap text-sm tabular-nums">
+            {nf.format(hall.count)} postings
           </span>
         </span>
         <span aria-hidden="true" className="flex flex-wrap gap-1">
