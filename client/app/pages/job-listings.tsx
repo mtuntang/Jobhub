@@ -270,7 +270,7 @@ export default function JobListings() {
                     <span className="sr-only"> (opens in a new tab)</span>
                   </h2>
                   <p className="text-stone-700">{[job.company, place(job.location)].filter(Boolean).join(' · ')}</p>
-                  <JobDetails job={job} />
+                  <JobDetails job={job} showKind={students} />
                 </a>
                 <button
                   onClick={() => markApplied(job.job_url, !applied.has(job.job_url))}
@@ -457,7 +457,8 @@ function Notice({ title, children }: { title?: string; children: React.ReactNode
 const chip = 'rounded-sm px-2 py-0.5 text-xs font-medium';
 
 // Facts first (kind, mode, pay, term), then the stack, then eligibility notes that can rule a job out.
-function JobDetails({ job }: { job: Job }) {
+// showKind: off in the full-time half, where every card would say "Full-time".
+function JobDetails({ job, showKind }: { job: Job; showKind: boolean }) {
   const term = [job.season, job.months && `${job.months} mo`].filter(Boolean).join(' · ');
   const facts = [job.mode, job.pay, term].filter(Boolean) as string[];
   const posted = shortDate(job.date_posted);
@@ -465,9 +466,9 @@ function JobDetails({ job }: { job: Job }) {
   const degree = degreeVerdict(job);
   return (
     <>
-      {(job.kind || facts.length > 0) && (
+      {((showKind && job.kind) || facts.length > 0) && (
         <ul className="mt-2.5 flex flex-wrap gap-1.5" aria-label="Job details">
-          {job.kind && (
+          {showKind && job.kind && (
             <li
               className={`${chip} ring-1 ring-inset ${
                 STUDENT_KINDS.includes(job.kind)

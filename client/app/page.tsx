@@ -324,7 +324,9 @@ function Newest({ jobs, codes, audience }: { jobs: Job[]; codes: Record<string, 
                 </span>
                 <span className="sr-only"> (opens in a new tab)</span>
                 <span className="mt-1 block text-sm text-stone-600">
-                  {[job.kind, job.location?.split(',')[0], job.season, job.pay].filter(Boolean).join(' · ')}
+                  {[audience === 'students' && job.kind, job.location?.split(',')[0], job.season, job.pay]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </span>
               </span>
               <span className="col-start-2 flex flex-wrap gap-1.5 text-xs font-semibold sm:col-start-auto">
