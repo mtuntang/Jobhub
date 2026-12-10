@@ -1,6 +1,9 @@
+import io
+import json
 import os
 import sys
 import unittest
+from unittest.mock import patch
 
 import pandas as pd
 
@@ -165,6 +168,107 @@ class ApplyTest(unittest.TestCase):
 
         out = add_eligibility(self.df(), {}, api_key="k", ask=boom)
         self.assertTrue(out["elig"].isna().all())
+
+
+class LMStudioTest(unittest.TestCase):
+    def setUp(self):
+        env = patch.dict(os.environ, {
+            "LM_STUDIO_MODEL": "prism-ml/bonsai-27b",
+            "LM_STUDIO_BASE_URL": "",
+            "LM_STUDIO_DEFAULT_BASE_URL": "http://host.docker.internal:1234/v1",
+            "LM_STUDIO_API_TOKEN": "",
+            "OPENROUTER_API_KEY": "unused",
+        })
+        env.start()
+        self.addCleanup(env.stop)
+        http = patch("src.processors.eligibility.urllib.request.urlopen")
+        self.urlopen = http.start()
+        self.addCleanup(http.stop)
+
+    @staticmethod
+    def response(level, degree_quote, coop, coop_quote, *, elig_p=0.94, coop_p=0.5):
+        content = json.dumps({"level": level, "degree_quote": degree_quote,
+                              "elig_p": elig_p, "coop": coop, "coop_quote": coop_quote, "coop_p": coop_p})
+        return io.BytesIO(json.dumps({"choices": [{"finish_reason": "stop",
+                                                   "message": {"content": content}}]}).encode())
+
+    def test_sends_excerpts_and_applies_independent_grounded_verdicts(self):
+        rows = [{"kind": "Co-op", "job_url": "graduate", "reqs": ["Undergrad only"]},
+                {"kind": "Internship", "job_url": "phd", "reqs": ["School co-op program required"]},
+                {"kind": "Internship", "job_url": "vague", "reqs": ["Background check"]}]
+        texts = {
+            "graduate": "Great coffee. Applicants must be pursuing a Bachelor's degree or higher. "
+                        "Enrollment in a school co-op program is required.",
+            "phd": "PhD students only. School co-op enrollment is optional.",
+            "vague": "Interns join our team. Co-op students preferred.",
+        }
+        self.urlopen.side_effect = [
+            self.response("masters", '“Bachelor\'s degree or higher”', "yes", "co-op program is required",
+                          elig_p=0.9546, coop_p=0.9864),
+            self.response("phd", "PhD students only", "no", "School co-op enrollment is optional", coop_p=0.06),
+            self.response("undergrad", "undergraduate students only", "unclear", ""),
+        ]
+        out = label_rows(rows, {}, texts)
+        self.assertEqual([(r["level"], r["elig"], r["coop"]) for r in out], [
+            ("masters", "open", "yes"), ("phd", "no", "no"), ("unstated", "unclear", "unclear"),
+        ])
+        self.assertEqual([r["reqs"] for r in out], [None, None, ["Background check"]])
+        self.assertEqual([(r["elig_p"], r["coop_p"]) for r in out], [(0.955, 0.986), (0.94, 0.06), (None, 0.5)])
+        self.assertTrue(all("description" not in r for r in out))
+        request = self.urlopen.call_args_list[0].args[0]
+        body = json.loads(request.data)
+        self.assertEqual(request.full_url, "http://host.docker.internal:1234/v1/chat/completions")
+        self.assertFalse(request.has_header("Authorization"))
+        self.assertEqual(body["model"], "prism-ml/bonsai-27b")
+        self.assertEqual(body["reasoning_effort"], "none")
+        self.assertEqual(body["response_format"]["type"], "json_schema")
+        self.assertNotIn("Great coffee", body["messages"][1]["content"])
+
+    def test_reuses_cache_and_retries_malformed_answer_on_next_run(self):
+        rows = [{"kind": "Co-op", "job_url": "cached"},
+                {"kind": "Co-op", "job_url": "bad"},
+                {"kind": "Internship", "job_url": "good"},
+                {"kind": "Full-time", "job_url": "full-time"},
+                {"kind": "Internship", "job_url": "no-description"}]
+        texts = {url: "Undergraduate students only." for url in ("cached", "bad", "good", "full-time")}
+        known = previous_answers([
+            {"job_url": "cached", "level": "masters", "elig": "open", "elig_p": 0.91, "coop_p": 0},
+            {"job_url": "good", "level": "undergrad", "elig": "no", "coop": "unclear"},
+        ])
+        self.urlopen.side_effect = [io.BytesIO(b"not a JSON response"),
+                                    self.response("undergrad", "Undergraduate students only", "unclear", "")]
+        with patch.dict(os.environ, {"LM_STUDIO_BASE_URL": "http://127.0.0.1:4321/v1/",
+                                    "LM_STUDIO_API_TOKEN": "test-token"}):
+            out = label_rows(rows, known, texts)
+        self.assertEqual([row["level"] for row in out], ["masters", None, "undergrad", None, None])
+        self.assertEqual(self.urlopen.call_count, 2)
+        request = self.urlopen.call_args.args[0]
+        self.assertEqual(request.full_url, "http://127.0.0.1:4321/v1/chat/completions")
+        self.assertEqual(request.get_header("Authorization"), "Bearer test-token")
+        self.assertEqual(set(previous_answers(out)), {"cached", "good"})
+        self.assertEqual([row["elig_p"] for row in out], [0.91, None, 0.94, None, None])
+
+    def test_rejects_invalid_scores_without_overwriting_an_older_verdict(self):
+        rows = [{"kind": "Co-op", "job_url": "u1"}]
+        texts = {"u1": "Undergraduate students only. Co-op program enrollment is optional."}
+        known = previous_answers([{"job_url": "u1", "level": "undergrad", "elig": "no", "coop": "no"}])
+        for bad_score in (-0.01, 1.01, True, "0.5", float("nan")):
+            with self.subTest(bad_score=bad_score):
+                self.urlopen.return_value = self.response(
+                    "undergrad", "Undergraduate students only", "no", "Co-op program enrollment is optional",
+                    coop_p=bad_score,
+                )
+                self.assertEqual(previous_answers(label_rows(rows, known, texts)), known)
+
+    def test_unavailable_server_stops_requests_and_preserves_rule_tags(self):
+        rows = [{"kind": "Co-op", "job_url": "u1", "reqs": ["Undergrad only"]},
+                {"kind": "Co-op", "job_url": "u2", "reqs": ["School co-op program required"]}]
+        texts = {"u1": "Undergraduate students only.", "u2": "Co-op program enrollment required."}
+        self.urlopen.side_effect = ConnectionRefusedError("server stopped")
+        out = label_rows(rows, {}, texts)
+        self.assertEqual(self.urlopen.call_count, 1)
+        self.assertEqual([row["reqs"] for row in out], [row["reqs"] for row in rows])
+        self.assertEqual(previous_answers(out), {})
 
 
 if __name__ == "__main__":

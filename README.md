@@ -19,7 +19,7 @@ Job boards age out fast: a posting drops out of the search results within days, 
 | `scraper/src/processors/aggregator.py` | The dedupe, the 7-day prune and the merge (`clean`, `merge`). |
 | `scraper/companies.json` | The companies read straight from their own career feeds: `[{"name", "ats", "slug"}]`, where `ats` is `greenhouse`, `lever`, `ashby` or `smartrecruiters`. Unset `COMPANIES_FILE` to skip them. |
 | `scraper/src/sources/ats.py` | Reads those public feeds (the same JSON the companies' career pages use): no blocking, full descriptions, exact dates, direct apply links. Keeps Canadian jobs with a co-op/intern or tech title. |
-| `scraper/src/processors/eligibility.py` | Optional second layer. For every listed posting that isn't full-time, it asks [Jev](https://typesafe.ai) (TypeSafe's decision model) which degree level may apply (Master's welcome / undergrad only / PhD only / not stated) and whether a school co-op program is required. When Jev is sure of the level, its answer replaces the rules' degree tag. It sees just the eligibility sentences, not the whole description, and answers are cached per job URL. Off unless `TYPESAFE_API_KEY` or `OPENROUTER_API_KEY` is set. |
+| `scraper/src/processors/eligibility.py` | Optional second layer using LM Studio locally or Jev via TypeSafe or OpenRouter. It reads eligibility excerpts, checks degree level and school co-op enrollment separately, and caches answers by job URL. |
 | `scraper/src/processors/details.py` | Reads each posting's title and description into short fields: Co-op / Internship, Remote / Hybrid / On-site, employer-posted pay, term, tech stack, and eligibility notes (security clearance, citizens/PR only, school co-op program, year of study, GPA, French...). Descriptions themselves are not published. |
 | `client/` | Next.js 16 + Tailwind, exported as static files (`output: 'export'`). Landing page and job list, split into Students and Full-time halves, with search, job type, province, role, date, work mode, degree level and co-op filters. Filters persist per half in `localStorage`. |
 | `client/lib/jobs.ts` | `jobs.json` row type and the filter logic. |
@@ -37,7 +37,20 @@ python -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m unittest discover -s tests
 ```
 
-or with Docker: `./run.sh` (reads `scraper/.env`).
+With Docker, run `./run.sh` from Bash (Git Bash on Windows). With `S3_BUCKET_NAME` empty in
+`scraper/.env`, the script keeps `jobs.json` and the private `descriptions.json.gz` in `scraper/data/`
+between runs. A configured bucket selects S3 storage.
+
+To enable local eligibility in LM Studio, load [Bonsai 27B](https://lmstudio.ai/models/prism-ml/bonsai-27b)
+with a 4,096-token context and **Enable Thinking** off, then start the local server on port 1234.
+Set `LM_STUDIO_MODEL` in `scraper/.env` to the exact ID returned by `/v1/models`
+(for example, `prism-ml/bonsai-27b`). `run.sh` defaults to `http://host.docker.internal:1234/v1` for
+Docker Desktop. Native Python defaults to `http://127.0.0.1:1234/v1`. Set `LM_STUDIO_BASE_URL` if
+the container needs a different address, and `LM_STUDIO_API_TOKEN` if the server requires authentication.
+LM Studio writes Bonsai's estimated scores to the same `elig_p` and `coop_p` fields as Jev.
+`elig_p` is confidence in the degree label. `coop_p` estimates whether school co-op is required.
+If the local server is unavailable, the run saves the jobs using the existing rules and retries the pending
+classifications on a later run.
 
 Client (Node 22.18+, Yarn 1):
 
