@@ -9,6 +9,7 @@ from unittest import mock
 import pandas as pd
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import main  # noqa: E402
 from src.processors.aggregator import clean  # noqa: E402
 from src.processors.details import enrich  # noqa: E402
 from src.sources import linkedin as L  # noqa: E402
@@ -286,6 +287,31 @@ class FrameTest(unittest.TestCase):
         self.assertEqual(out["kind"].tolist(), ["Co-op", "Co-op"])
         self.assertEqual(out["source"].tolist(), ["linkedin", "linkedin"])
         self.assertEqual(len(out), 2)
+
+
+class RoutingTest(unittest.TestCase):
+    """main.scrape_term sends linkedin to the camoufox source and every other site to jobspy."""
+
+    def scrape(self, sites, linkedin):
+        with mock.patch.object(main, "SITE_NAMES", sites), \
+                mock.patch.object(main, "scrape_linkedin", linkedin) as li, \
+                mock.patch.object(main, "scrape_jobs", return_value=pd.DataFrame({"job_url": ["u"]})) as jobspy:
+            return main.scrape_term("Data Co-op"), li, jobspy
+
+    def test_linkedin_uses_its_own_source_and_the_rest_use_jobspy(self):
+        frames, li, jobspy = self.scrape(["linkedin", "indeed"], mock.Mock(return_value=pd.DataFrame({"job_url": ["v"]})))
+        li.assert_called_once_with("Data Co-op", main.LOCATION, main.RESULTS_WANTED, main.HOURS_OLD, main.OFFSET,
+                                  main.PROXIES)
+        self.assertEqual([c.kwargs["site_name"] for c in jobspy.call_args_list], [["indeed"]])
+        self.assertEqual([f["job_url"].tolist() for f in frames], [["v"], ["u"]])
+
+    def test_a_failed_linkedin_run_does_not_sink_the_other_sites(self):
+        frames, _, jobspy = self.scrape(["linkedin", "indeed"], mock.Mock(side_effect=RuntimeError("no browser")))
+        self.assertEqual(len(jobspy.call_args_list), 1)
+        self.assertEqual([f["job_url"].tolist() for f in frames], [["u"]])
+
+    def test_the_browser_library_loads_only_when_linkedin_runs(self):
+        self.assertNotIn("camoucat", sys.modules)  # main imported the source above without it
 
 
 if __name__ == "__main__":

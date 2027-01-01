@@ -15,6 +15,7 @@ from src.processors.aggregator import merge
 from src.processors.details import enrich
 from src.processors.eligibility import label_rows, previous_answers
 from src.sources.ats import scrape_companies
+from src.sources.linkedin import scrape_linkedin
 from src.sources.refetch import refetch
 
 load_dotenv()
@@ -39,7 +40,7 @@ def expand_terms(terms: list[str]) -> list[str]:
 
 # {year} expands to this year and next (see expand_terms), which is how the big employers title student roles.
 SEARCH_TERMS = expand_terms(env_list("SEARCH_TERMS", "Software Engineer Co-op"))
-# LinkedIn needs PROXIES (429 without them); ZipRecruiter is US-only.
+# LinkedIn runs through src/sources/linkedin.py (a camoufox browser, no proxies needed); ZipRecruiter is US-only.
 SITE_NAMES = env_list("SITE_NAMES", "indeed,glassdoor")
 LOCATION = os.getenv("LOCATION", "Canada")
 # Per term, per site, per run. The boards rank by relevance, so a low cap drops the same lower-ranked postings
@@ -71,18 +72,21 @@ def scrape_term(term: str) -> list[pd.DataFrame]:
     frames = []
     for site in SITE_NAMES:
         try:
-            jobs = scrape_jobs(
-                site_name=[site],
-                search_term=term,
-                location=LOCATION,
-                results_wanted=RESULTS_WANTED,
-                country_indeed=COUNTRY_INDEED,
-                hours_old=HOURS_OLD,
-                offset=OFFSET,
-                proxies=PROXIES,
-                fetch_description=True,  # Glassdoor omits descriptions otherwise; details are parsed from them
-                verbose=0,
-            )
+            if site == "linkedin":  # jobspy's LinkedIn path gets 429s without proxies; this one drives a browser
+                jobs = scrape_linkedin(term, LOCATION, RESULTS_WANTED, HOURS_OLD, OFFSET, PROXIES)
+            else:
+                jobs = scrape_jobs(
+                    site_name=[site],
+                    search_term=term,
+                    location=LOCATION,
+                    results_wanted=RESULTS_WANTED,
+                    country_indeed=COUNTRY_INDEED,
+                    hours_old=HOURS_OLD,
+                    offset=OFFSET,
+                    proxies=PROXIES,
+                    fetch_description=True,  # Glassdoor omits descriptions otherwise; details are parsed from them
+                    verbose=0,
+                )
         except Exception as e:
             print(f"  {site}: failed ({type(e).__name__}: {e})")
             continue
