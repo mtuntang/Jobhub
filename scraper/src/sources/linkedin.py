@@ -13,21 +13,20 @@ a 429 is healed by a goto and a retry. A navigation that dies outright takes the
 such a request is re-run once on a re-warmed page. A run that stays blocked returns what it has instead of
 raising.
 
-Card parsing is ours — jobspy's own HTTP path is what LinkedIn 429s — but its salary, location and
-criteria helpers are reused from jobspy 1.5.0 (pinned exactly). camoucat is imported inside
-scrape_linkedin: main.py imports this module even when SITE_NAMES has no linkedin.
+Card, location, salary and criteria parsing are all ours — jobspy's own LinkedIn HTTP path is what
+gets 429'd, so this source never calls it. jobspy contributes only its generic description-to-
+markdown and job-type enum helpers (jobspy.util/model), not the scraper. camoucat is imported
+inside scrape_linkedin: main.py imports this module even when SITE_NAMES has no linkedin.
 """
 import os
 import random
+import re
 import time
 from datetime import date
 from urllib.parse import urlencode
 
 import pandas as pd
 from bs4 import BeautifulSoup
-from jobspy.linkedin import LinkedIn
-from jobspy.linkedin.constant import jobs_per_page as PAGE_SIZE, max_results as MAX_START
-from jobspy.linkedin.util import criteria, is_job_remote, parse_location
 from jobspy.model import DescriptionFormat
 from jobspy.util import description_fields, get_enum_from_job_type
 
@@ -35,6 +34,12 @@ SEARCH_URL = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/se
 DETAIL_URL = "https://www.linkedin.com/jobs-guest/jobs/api/jobPosting"
 HEAL_PASSES = 4  # goto-and-refetch attempts for one 429; two is the most a probe ever needed
 MAX_FAILED = 3  # consecutive failed requests (after healing) before a run stops asking
+PAGE_SIZE = 10
+MAX_START = 1000  # LinkedIn serves no results past this offset
+REMOTE_KEYWORDS = ("remote", "work from home", "wfh")
+CURRENCIES = {"$": "USD", "CA$": "CAD", "£": "GBP", "€": "EUR", "₹": "INR"}
+PAY_INTERVALS = {"/hr": "hourly", "/mo": "monthly", "/yr": "yearly"}
+SALARY_RE = re.compile(r"([^\d\s]+) ?([\d,]+\.\d\d)(/\w+) - [^\d\s]+ ?([\d,]+\.\d\d)/\w+")
 
 COLUMNS = [
     "site", "source", "job_url", "title", "company", "company_url", "direct_link", "location", "date_posted",
@@ -58,6 +63,52 @@ def parse_proxy(proxies: list[str] | None) -> dict | None:
     if auth:
         proxy["username"], _, proxy["password"] = auth.partition(":")
     return proxy
+
+
+class Location:
+    """A parsed place name. display_location() is the single string the pipeline stores."""
+
+    def __init__(self, city=None, state=None, country=None):
+        self.city, self.state, self.country = city, state, country
+
+    def display_location(self) -> str:
+        return ", ".join(p for p in (self.city, self.state, self.country) if p and p.strip())
+
+
+def parse_location(text: str) -> Location:
+    """'City, State, Country', 'City, ST' (US jobs), 'City, Country', or one name."""
+    parts = text.split(", ")
+    if len(parts) == 3:
+        return Location(*parts)
+    if len(parts) == 2:
+        city, last = parts
+        return (Location(city=city, state=last, country="USA") if re.fullmatch(r"[A-Z]{2}", last)
+                else Location(city=city, country=last))
+    return Location(country=text)
+
+
+def is_job_remote(title: str, location: Location) -> bool:
+    """A remote keyword in the title or the displayed location."""
+    text = f"{title} {location.display_location()}".lower()
+    return any(keyword in text for keyword in REMOTE_KEYWORDS)
+
+
+def criteria(soup, heading: str) -> str | None:
+    """The value under a heading of the job page's criteria list ('Seniority level', 'Employment type')."""
+    h3 = soup.find("h3", class_="description__job-criteria-subheader",
+                   string=lambda t: t is not None and heading in t)
+    span = h3.find_next_sibling("span", class_="description__job-criteria-text") if h3 else None
+    return span.get_text(strip=True) if span else None
+
+
+def parse_salary(text: str) -> dict:
+    """'$117,000.00/yr - $234,000.00/yr' -> {min_amount, max_amount, interval, currency}; {} when unparseable."""
+    match = SALARY_RE.fullmatch(" ".join(text.split()))
+    if not match:
+        return {}
+    currency, low, interval, high = match.groups()
+    return {"min_amount": float(low.replace(",", "")), "max_amount": float(high.replace(",", "")),
+            "interval": PAY_INTERVALS.get(interval), "currency": CURRENCIES.get(currency, currency)}
 
 
 def parse_card(card) -> dict | None:
@@ -109,10 +160,10 @@ def parse_details(html: str) -> dict:
         markup.attrs.clear()
         out["description"] = description_fields(markup.prettify(formatter="html"), DescriptionFormat.MARKDOWN)["description"]
     salary = soup.find("div", class_="compensation__salary")
-    pay = LinkedIn._parse_salary(salary.get_text() if salary else "")
-    if pay.min_amount is not None:
-        out |= {"min_amount": pay.min_amount, "max_amount": pay.max_amount,
-                "interval": pay.interval.value if pay.interval else None, "currency": pay.currency,
+    pay = parse_salary(salary.get_text() if salary else "")
+    if pay.get("min_amount") is not None:
+        out |= {"min_amount": pay["min_amount"], "max_amount": pay["max_amount"],
+                "interval": pay["interval"], "currency": pay["currency"],
                 "salary_source": "direct_data"}  # the employer's own figure, which details.pay() requires
     employment = criteria(soup, "Employment type")
     job_type = get_enum_from_job_type(employment.lower().replace("-", "")) if employment else None
