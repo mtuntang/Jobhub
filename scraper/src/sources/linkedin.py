@@ -20,22 +20,22 @@ SITE_NAMES has no linkedin.
 import os
 import random
 import time
-from datetime import date
 from urllib.parse import urlencode
 
 import pandas as pd
 from bs4 import BeautifulSoup
 from jobspy.linkedin import LinkedIn
-from jobspy.linkedin.util import criteria, is_job_remote, parse_location
-from jobspy.model import DescriptionFormat
+from jobspy.linkedin.constant import jobs_per_page as PAGE_SIZE, max_results as MAX_START
+from jobspy.linkedin.util import criteria
+from jobspy.model import DescriptionFormat, ScraperInput
 from jobspy.util import description_fields, get_enum_from_job_type
 
 SEARCH_URL = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
 DETAIL_URL = "https://www.linkedin.com/jobs-guest/jobs/api/jobPosting"
-PAGE_SIZE = 10
-MAX_START = 1000  # LinkedIn serves no results past this offset
 HEAL_PASSES = 4  # goto-and-refetch attempts for one 429; two is the most a probe ever needed
 MAX_FAILED = 3  # consecutive failed requests (after healing) before a run stops asking
+_LINKEDIN = LinkedIn()  # card walker; scraper_input off means _process_job skips the details request
+_LINKEDIN.scraper_input = ScraperInput(fetch_description=False)
 
 COLUMNS = [
     "site", "source", "job_url", "title", "company", "company_url", "direct_link", "location", "date_posted",
@@ -45,7 +45,7 @@ COLUMNS = [
 FETCH_JS = """async (url) => {
   const r = await fetch(url, {credentials: 'include'});
   const t = await r.text();
-  return {status: r.status, len: t.length, text: t};
+  return {status: r.status, text: t};
 }"""
 
 
@@ -62,31 +62,26 @@ def parse_proxy(proxies: list[str] | None) -> dict | None:
 
 
 def parse_card(card) -> dict | None:
-    """One search-result card as a row; None when it lacks the id, title, company or location."""
+    """One search-result card as a row, parsed by jobspy's own card walker; None when it rejects the
+    card (no title, company or location) or the card carries no id."""
     job_id = str(card.get("data-entity-urn", "")).split(":")[-1]
-    title = card.find("h3", class_="base-search-card__title")
-    company = card.find("h4", class_="base-search-card__subtitle")
-    place = card.find("span", class_="job-search-card__location")
-    if not (job_id and title and company and place):
+    if not job_id:
         return None
-    link = company.find("a", href=True)
-    time_tag = card.find("time")
     try:
-        posted = date.fromisoformat(str(time_tag["datetime"])[:10])
-    except (TypeError, KeyError, ValueError):  # no <time>, or no parseable datetime on it
-        posted = None
-    where = parse_location(place.get_text(strip=True))
+        post = _LINKEDIN._process_job(card, job_id)
+    except ValueError:
+        return None
     return {
         "job_id": job_id,
         "site": "linkedin",
         "source": "linkedin",
-        "job_url": f"https://www.linkedin.com/jobs/view/{job_id}",
-        "title": title.get_text(strip=True),
-        "company": company.get_text(strip=True),
-        "company_url": str(link["href"]).split("?")[0] if link else None,
-        "location": where.display_location(),
-        "date_posted": posted,
-        "is_remote": is_job_remote(title.get_text(strip=True), where),
+        "job_url": post.job_url,
+        "title": post.title,
+        "company": post.company,
+        "company_url": post.company_url,
+        "location": post.location.display_location(),
+        "date_posted": post.date_posted,
+        "is_remote": post.is_remote,
         "description": None,
     }
 
@@ -143,7 +138,7 @@ def settle(page) -> None:
 
 
 def fetch(page, url: str) -> dict:
-    """In-page fetch -> {status, len, text}. A pending challenge redirect can destroy the JS context
+    """In-page fetch -> {status, text}. A pending challenge redirect can destroy the JS context
     mid-call: settle, then retry once."""
     try:
         return page.evaluate(FETCH_JS, url)
@@ -180,8 +175,9 @@ def fetch_healed(page, url: str) -> dict:
         try:
             warm(page)
             res, heals = _fetch_and_heal(page, url)
-        except Exception:
-            res, heals = {"status": 0, "len": 0, "text": ""}, 0
+        except Exception as e:
+            print(f"  linkedin: re-warm failed ({type(e).__name__}); request lost")
+            res, heals = {"status": 0, "text": ""}, 0
     return {**res, "heals": heals}
 
 
@@ -277,7 +273,7 @@ def add_details(page, rows: list[dict], apply_links: bool = False) -> None:
 
 
 def scrape_linkedin(term: str, location: str, results_wanted: int, hours_old: int, offset: int = 0,
-                    proxies: list[str] | None = None, fetch_description: bool = True) -> pd.DataFrame:
+                    proxies: list[str] | None = None) -> pd.DataFrame:
     """Search LinkedIn for `term` and return up to `results_wanted` postings as a frame (empty if
     blocked). With LI_AT_COOKIE set, each row also carries the company's apply page in `direct_link`."""
     from camoucat.sync_api import Camoucat  # lazy: main.py imports this module even without linkedin
@@ -290,6 +286,5 @@ def scrape_linkedin(term: str, location: str, results_wanted: int, hours_old: in
             page.context.add_cookies([{"name": "li_at", "value": li_at, "domain": ".linkedin.com", "path": "/"}])
         warm(page)
         rows = search(page, term, location, results_wanted, hours_old, offset)
-        if fetch_description:
-            add_details(page, rows, apply_links=bool(li_at))
+        add_details(page, rows, apply_links=bool(li_at))
     return to_frame(rows)

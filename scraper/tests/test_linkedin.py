@@ -58,7 +58,11 @@ class FakePage:
 
 
 def reply(status: int, text: str = "") -> dict:
-    return {"status": status, "len": len(text), "text": text}
+    return {"status": status, "text": text}
+
+
+def card_rows(n: int) -> list[dict]:
+    return L.parse_cards("".join(card(i) for i in range(1, n + 1)))[0]
 
 
 class ParseCardsTest(unittest.TestCase):
@@ -185,7 +189,7 @@ class ApplyLinkTest(unittest.TestCase):
 @mock.patch.object(L.time, "sleep")
 class ApplyWiringTest(unittest.TestCase):
     def rows(self):
-        return L.parse_cards("".join(card(i) for i in range(1, 3)))[0]
+        return card_rows(2)
 
     def test_without_a_cookie_no_job_page_is_opened(self, _sleep):
         rows = self.rows()
@@ -277,7 +281,7 @@ class ParseDetailsTest(unittest.TestCase):
 @mock.patch.object(L.time, "sleep")
 class AddDetailsTest(unittest.TestCase):
     def rows(self) -> list[dict]:
-        return L.parse_cards("".join(card(i) for i in range(1, 6)))[0]
+        return card_rows(5)
 
     def test_fields_are_merged_into_each_row(self, _sleep):
         rows = L.parse_cards(FIXTURE)[0]
