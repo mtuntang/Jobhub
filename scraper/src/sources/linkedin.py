@@ -9,7 +9,9 @@ in-page fetch() calls from one warmed page:
 
 Even warmed, about 30% of requests still get a fresh 429. Navigating the page to that URL runs the
 challenge again (it may bounce through the authwall, which is fine), and the next fetch then succeeds, so
-a 429 is healed by a goto and a retry. A run that stays blocked returns what it has instead of raising.
+a 429 is healed by a goto and a retry. A navigation that dies outright takes the page's JS context with it;
+such a request is re-run once on a re-warmed page. A run that stays blocked returns what it has instead of
+raising.
 
 Card and description parsing, and jobspy's salary and location helpers, are reused from jobspy 1.5.0
 (pinned exactly). camoucat is imported inside scrape_linkedin: main.py imports this module even when
@@ -149,23 +151,35 @@ def fetch(page, url: str) -> dict:
         return page.evaluate(FETCH_JS, url)
 
 
+def _fetch_and_heal(page, url: str) -> tuple[dict, int]:
+    res = fetch(page, url)
+    heals = 0
+    while res["status"] == 429 and heals < HEAL_PASSES:
+        heals += 1
+        page.goto(url, wait_until="domcontentloaded", timeout=60_000)
+        page.wait_for_timeout(2_500)
+        res = fetch(page, url)
+    return res, heals
+
+
 def fetch_healed(page, url: str) -> dict:
     """fetch(), healing a 429 by navigating to the URL and fetching again, up to HEAL_PASSES times.
+
+    A navigation that dies outright takes the page's JS context with it and settle() cannot bring it
+    back, so the whole request is re-run once on a freshly warmed page.
 
     Returns the last response plus `heals`, the passes it took. Never raises: a browser failure comes
     back as status 0, so a blocked run degrades instead of sinking.
     """
-    heals = 0
     try:
-        res = fetch(page, url)
-        while res["status"] == 429 and heals < HEAL_PASSES:
-            heals += 1
-            page.goto(url, wait_until="domcontentloaded", timeout=60_000)
-            page.wait_for_timeout(2_500)
-            res = fetch(page, url)
+        res, heals = _fetch_and_heal(page, url)
     except Exception as e:
-        print(f"  linkedin: browser error ({type(e).__name__}: {e})")
-        res = {"status": 0, "len": 0, "text": ""}
+        print(f"  linkedin: page lost ({type(e).__name__}); re-warming")
+        try:
+            warm(page)
+            res, heals = _fetch_and_heal(page, url)
+        except Exception:
+            res, heals = {"status": 0, "len": 0, "text": ""}, 0
     return {**res, "heals": heals}
 
 

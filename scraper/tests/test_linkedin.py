@@ -129,7 +129,24 @@ class FetchHealedTest(unittest.TestCase):
 
     def test_a_browser_failure_comes_back_as_status_zero(self):
         page = FakePage(lambda n, url: RuntimeError("target closed"))
-        self.assertEqual(L.fetch_healed(page, "https://x/")["status"], 0)
+        res = L.fetch_healed(page, "https://x/")
+        self.assertEqual(res["status"], 0)
+        self.assertIn("https://www.linkedin.com/jobs/", page.visited)  # it re-warmed before giving up
+
+    def test_a_dead_page_is_rewarmed_and_the_request_tried_again(self):
+        """A goto that dies mid-flight (an empty network response) takes the context with it and
+        settle cannot bring it back, so the request is re-run once on a re-warmed page."""
+        script = [reply(429), RuntimeError("context destroyed"), RuntimeError("context destroyed"), reply(200, "cards")]
+
+        def answer(n, url):
+            if url is None:  # warm()'s bcookie probe on the re-warmed page
+                return "bcookie=1"
+            return script[n - 1] if n <= len(script) else reply(200, "cards")
+
+        page = FakePage(answer)
+        res = L.fetch_healed(page, "https://x/")
+        self.assertEqual((res["status"], res["text"]), (200, "cards"))
+        self.assertIn("https://www.linkedin.com/jobs/", page.visited)
 
 
 @mock.patch.object(L.time, "sleep")
