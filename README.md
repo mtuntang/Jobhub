@@ -1,6 +1,6 @@
 # JobHub
 
-Co-op and internship listings from Indeed, Glassdoor and (with proxies) LinkedIn, scraped on a schedule into one searchable public list. One click opens the original posting. No accounts, no backend: the site is static files and one `jobs.json`.
+Co-op and internship listings from Indeed, Glassdoor and LinkedIn, scraped on a schedule into one searchable public list. One click opens the original posting. No accounts, no backend: the site is static files and one `jobs.json`.
 
 ## How it works
 
@@ -16,6 +16,7 @@ Job boards age out fast: a posting drops out of the search results within days, 
 | Path | What it is |
 |---|---|
 | `scraper/main.py` | Runs [python-jobspy](https://github.com/speedyapply/JobSpy) per search term and site, then loads, merges and publishes `jobs.json`. |
+| `scraper/src/sources/linkedin.py` | The LinkedIn source, used instead of jobspy's (which gets HTTP 429 without proxies). It reads LinkedIn's guest jobs endpoints from a headless camoufox browser (via `camoucat`), which gets through the challenge and needs no proxies. |
 | `scraper/src/processors/aggregator.py` | The dedupe, the 7-day prune and the merge (`clean`, `merge`). |
 | `scraper/companies.json` | The companies read straight from their own career feeds: `[{"name", "ats", "slug"}]`, where `ats` is `greenhouse`, `lever`, `ashby` or `smartrecruiters`. Unset `COMPANIES_FILE` to skip them. |
 | `scraper/src/sources/ats.py` | Reads those public feeds (the same JSON the companies' career pages use): no blocking, full descriptions, exact dates, direct apply links. Keeps Canadian jobs with a co-op/intern or tech title. |
@@ -76,7 +77,7 @@ yarn format                   # prettier
 
 ## Scraper settings
 
-See `scraper/.env.example`. Defaults to `SITE_NAMES=indeed,glassdoor`. LinkedIn rate-limits (HTTP 429) without `PROXIES`; ZipRecruiter is US-only.
+See `scraper/.env.example`. Defaults to `SITE_NAMES=indeed,glassdoor`. Add `linkedin` to include LinkedIn: it runs in a browser, so run `camoucat fetch` once after installing the requirements. It needs no `PROXIES`. ZipRecruiter is US-only.
 
 ## Safety rails in the publish step
 
