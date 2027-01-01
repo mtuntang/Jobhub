@@ -17,6 +17,7 @@ Card and description parsing, and jobspy's salary and location helpers, are reus
 (pinned exactly). camoucat is imported inside scrape_linkedin: main.py imports this module even when
 SITE_NAMES has no linkedin.
 """
+import os
 import random
 import time
 from datetime import date
@@ -37,8 +38,9 @@ HEAL_PASSES = 4  # goto-and-refetch attempts for one 429; two is the most a prob
 MAX_FAILED = 3  # consecutive failed requests (after healing) before a run stops asking
 
 COLUMNS = [
-    "site", "source", "job_url", "title", "company", "company_url", "location", "date_posted", "is_remote",
-    "description", "min_amount", "max_amount", "interval", "currency", "salary_source", "job_type", "job_level",
+    "site", "source", "job_url", "title", "company", "company_url", "direct_link", "location", "date_posted",
+    "is_remote", "description", "min_amount", "max_amount", "interval", "currency", "salary_source", "job_type",
+    "job_level",
 ]
 FETCH_JS = """async (url) => {
   const r = await fetch(url, {credentials: 'include'});
@@ -229,9 +231,33 @@ def search(page, term: str, location: str, results_wanted: int, hours_old: int, 
     return rows[:results_wanted]
 
 
-def add_details(page, rows: list[dict]) -> None:
+APPLY_JS = """
+(() => {
+  const a = document.querySelector('a.jobs-apply-button, a.topbar__apply-button, a.apply-button');
+  return a && a.href ? a.href : null;
+})()
+"""
+
+
+def apply_link(page, job_url: str) -> str | None:
+    """The company's own apply page behind the job's Apply button, or None when the view only offers
+    the sign-in modal — which is every row when no LinkedIn session cookie is set."""
+    try:
+        page.goto(job_url, wait_until="domcontentloaded", timeout=60_000)
+        page.wait_for_timeout(1_500)
+        href = page.evaluate(APPLY_JS)
+        if isinstance(href, str) and href.startswith("http") and "linkedin.com" not in href:
+            return href
+        return None
+    except Exception as e:
+        print(f"  linkedin: apply link for {job_url.rsplit('/', 1)[-1]} unreadable ({type(e).__name__})")
+        return None
+
+
+def add_details(page, rows: list[dict], apply_links: bool = False) -> None:
     """Merge each posting's description, pay and criteria into its row, in place. A row whose fragment
-    can't be fetched keeps no description; a run that stays blocked stops asking."""
+    can't be fetched keeps no description; a run that stays blocked stops asking. With apply_links,
+    each row's company apply page is read from its job page too."""
     failed = 0
     for i, row in enumerate(rows):
         if i:
@@ -246,18 +272,24 @@ def add_details(page, rows: list[dict]) -> None:
             continue
         failed = 0
         row.update(parse_details(res["text"]))
+        if apply_links:
+            row["direct_link"] = apply_link(page, row["job_url"])
 
 
 def scrape_linkedin(term: str, location: str, results_wanted: int, hours_old: int, offset: int = 0,
                     proxies: list[str] | None = None, fetch_description: bool = True) -> pd.DataFrame:
-    """Search LinkedIn for `term` and return up to `results_wanted` postings as a frame (empty if blocked)."""
+    """Search LinkedIn for `term` and return up to `results_wanted` postings as a frame (empty if
+    blocked). With LI_AT_COOKIE set, each row also carries the company's apply page in `direct_link`."""
     from camoucat.sync_api import Camoucat  # lazy: main.py imports this module even without linkedin
 
     proxy = parse_proxy(proxies)
+    li_at = os.getenv("LI_AT_COOKIE", "").strip()
     with Camoucat(headless=True, **({"proxy": proxy} if proxy else {})) as browser:
         page = browser.new_page()
+        if li_at:
+            page.context.add_cookies([{"name": "li_at", "value": li_at, "domain": ".linkedin.com", "path": "/"}])
         warm(page)
         rows = search(page, term, location, results_wanted, hours_old, offset)
         if fetch_description:
-            add_details(page, rows)
+            add_details(page, rows, apply_links=bool(li_at))
     return to_frame(rows)

@@ -149,6 +149,58 @@ class FetchHealedTest(unittest.TestCase):
         self.assertIn("https://www.linkedin.com/jobs/", page.visited)
 
 
+class ApplyPage(FakePage):
+    """A page whose apply-button query answers with a href (or raises); everything else behaves default."""
+
+    def __init__(self, href, fail=False):
+        super().__init__(lambda n, url: reply(200))
+        self.href = href
+        self.fail = fail
+
+    def evaluate(self, js, url=None):
+        if js == L.APPLY_JS:
+            if self.fail:
+                raise RuntimeError("dead page")
+            return self.href
+        return super().evaluate(js, url)
+
+
+class ApplyLinkTest(unittest.TestCase):
+    def test_the_company_apply_page_is_captured(self):
+        page = ApplyPage("https://jobs.lever.co/acme/123")
+        self.assertEqual(L.apply_link(page, "https://www.linkedin.com/jobs/view/1"),
+                         "https://jobs.lever.co/acme/123")
+        self.assertEqual(page.visited, ["https://www.linkedin.com/jobs/view/1"])
+
+    def test_a_linkedin_href_is_not_a_company_page(self):
+        self.assertIsNone(L.apply_link(ApplyPage("https://www.linkedin.com/jobs/view/1"), "u"))
+
+    def test_the_sign_in_modal_button_has_no_href(self):
+        self.assertIsNone(L.apply_link(ApplyPage(None), "u"))
+
+    def test_a_dead_page_leaves_the_row_without_a_link(self):
+        self.assertIsNone(L.apply_link(ApplyPage(None, fail=True), "u"))
+
+
+@mock.patch.object(L.time, "sleep")
+class ApplyWiringTest(unittest.TestCase):
+    def rows(self):
+        return L.parse_cards("".join(card(i) for i in range(1, 3)))[0]
+
+    def test_without_a_cookie_no_job_page_is_opened(self, _sleep):
+        rows = self.rows()
+        page = ApplyPage("https://x.example")
+        L.add_details(page, rows)
+        self.assertEqual(page.visited, [])
+        self.assertTrue(all(r.get("direct_link") is None for r in rows))
+
+    def test_with_a_cookie_every_row_gets_its_company_page(self, _sleep):
+        rows = self.rows()
+        page = ApplyPage("https://x.example")
+        L.add_details(page, rows, apply_links=True)
+        self.assertEqual([r["direct_link"] for r in rows], ["https://x.example", "https://x.example"])
+
+
 @mock.patch.object(L.time, "sleep")
 class SearchTest(unittest.TestCase):
     def test_pages_until_enough_rows(self, _sleep):
